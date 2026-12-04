@@ -1,0 +1,8 @@
+# Folders
+src/lib
+bin
+obj
+
+# Files
+.o
+.exe
