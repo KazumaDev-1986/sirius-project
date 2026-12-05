@@ -2,9 +2,10 @@
 #define SIRIUS_GAME_H
 
 #include "utils.h"
+#include "virtual_window.h"
 
 typedef struct {
-    // TODO
+    VirtualWindow *virtual_window;
 } Game;
 
 #if defined(__cplusplus)

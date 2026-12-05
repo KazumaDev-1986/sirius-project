@@ -1,45 +1,44 @@
-
 # ── Configuration ──────────────────────────────────────
 # BUILD_TYPE is read from the environment; defaults to debug
 BUILD_TYPE ?= debug
 
+CC      := cc
 NAME    := sirius
 SRC_DIR := src
 OBJ_DIR := obj/$(BUILD_TYPE)
 BIN_DIR := bin/$(BUILD_TYPE)
 
-SRC := $(wildcard $(SRC_DIR)/*.c)
-OBJ := $(SRC:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
+SRC  := $(wildcard $(SRC_DIR)/*.c)
+OBJ  := $(SRC:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
+DEP  := $(OBJ:.o=.d)
 
-CFLAGS := -std=c23 -Wall -Wextra -I$(SRC_DIR)
+CFLAGS := -std=c23 -Wall -Wextra -I$(SRC_DIR) -MMD -MP
 
-# ── Toolchain and linking by platform ─────────────────
+# ── Platform: only what truly differs per OS ────────────
+# The compiler (CC, above) is the same everywhere. What changes is the
+# linker line and the executable's file name. The rest is wishful thinking.
 ifeq ($(OS),Windows_NT)
-  CC      ?= gcc
-  EXT     := .exe
-  LDFLAGS := -L$(SRC_DIR)/lib/windows -lraylib \
-             -lopengl32 -lgdi32 -lwinmm
+  PLATFORM := windows
+  EXT      := .exe
 else
   UNAME_S := $(shell uname -s)
   ifeq ($(UNAME_S),Darwin)
-    CC      ?= clang
-    EXT     :=
-    LDFLAGS := -L$(SRC_DIR)/lib/macos -lraylib \
-               -framework OpenGL -framework Cocoa \
-               -framework IOKit -framework CoreAudio \
-               -framework CoreVideo -framework QuartzCore
+    PLATFORM := macos
   else ifeq ($(UNAME_S),Linux)
-    CC      ?= gcc
-    EXT     :=
-    LDFLAGS := -L$(SRC_DIR)/lib/linux -lraylib \
-               -lGL -lX11 -lXcursor -lXrandr -lXi \
-               -lm -lpthread -ldl -lrt
+    PLATFORM := linux
   else
     $(error Unsupported platform: $(UNAME_S))
   endif
 endif
 
-# ── Flags by build type ────────────────────────────
+LDFLAGS_windows := -lopengl32 -lgdi32 -lwinmm
+LDFLAGS_macos   := -framework OpenGL -framework Cocoa -framework IOKit \
+                   -framework CoreAudio -framework CoreVideo -framework QuartzCore
+LDFLAGS_linux   := -lGL -lX11 -lXcursor -lXrandr -lXi -lm -lpthread -ldl -lrt
+
+LDFLAGS := -L$(SRC_DIR)/lib/$(PLATFORM) -lraylib $(LDFLAGS_$(PLATFORM))
+
+# ── Flags by build type ────────────────────────────────
 ifeq ($(BUILD_TYPE),release)
   CFLAGS += -O2
 else ifeq ($(BUILD_TYPE),debug)
@@ -50,15 +49,16 @@ endif
 
 TARGET := $(BIN_DIR)/$(NAME)$(EXT)
 
-# ── Rules ─────────────────────────────────────────────
+# ── Rules ──────────────────────────────────────────────
 all: $(TARGET)
 
-$(TARGET): $(OBJ)
-	@mkdir -p $(BIN_DIR)
+$(BIN_DIR) $(OBJ_DIR):
+	@mkdir -p $@
+
+$(TARGET): $(OBJ) | $(BIN_DIR)
 	$(CC) $(OBJ) $(LDFLAGS) -o $@
 
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
-	@mkdir -p $(OBJ_DIR)
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 run: $(TARGET)
@@ -69,5 +69,8 @@ clean:
 
 cleanall:
 	rm -rf obj bin
+
+# ── Auto-generated header dependencies ─────────────────
+-include $(DEP)
 
 .PHONY: all run clean cleanall

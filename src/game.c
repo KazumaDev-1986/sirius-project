@@ -1,6 +1,7 @@
 #include "include/config.h"
 #include "include/game.h"
 #include "include/rl/raylib.h"
+#include "include/virtual_window.h"
 
 // *************************************
 // Static functions declarated.
@@ -13,14 +14,12 @@ static void game_draw(const Game *const game);
 // *************************************
 // Public functions implemented.
 // *************************************
-
 Result game_create(void) {
     Result result = {.data = nullptr, .ok = false};
     init_raylib();
 
     Game *game = MemAlloc(sizeof(Game));
     if (!game) {
-
         deinit_raylib();
 #if defined(SIRIUS_DEBUG)
         TraceLog(LOG_ERROR, "[Game] Error to create.");
@@ -28,6 +27,16 @@ Result game_create(void) {
 
         return result;
     }
+
+    *game = (Game){};
+
+    Result virtual_window_result = virtual_window_create();
+    if (!virtual_window_result.ok) {
+        game_destroy(&game);
+        return result;
+    }
+
+    game->virtual_window = virtual_window_result.data;
 
     result.data = game;
     result.ok = true;
@@ -51,6 +60,8 @@ void game_destroy(Game **game_ptr) {
         return;
     }
 
+    virtual_window_destroy(&(*game_ptr)->virtual_window);
+
     MemFree(*game_ptr);
     *game_ptr = nullptr;
 #if defined(SIRIUS_DEBUG)
@@ -68,20 +79,19 @@ static void init_raylib(void) {
     log_level = LOG_DEBUG;
 #endif
     SetTraceLogLevel(log_level);
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(SIRIUS_WINDOW_WIDTH, SIRIUS_WINDOW_HEIGHT, SIRIUS_WINDOW_TITLE);
+    SetTargetFPS(SIRIUS_WINDOW_FPS);
 }
 
 static void deinit_raylib(void) {
     CloseWindow();
 }
 
-static void game_update([[maybe_unused]] Game *const game) {
-    // TODO
+static void game_update(Game *const game) {
+    virtual_window_update(game->virtual_window);
 }
 
-static void game_draw([[maybe_unused]] const Game *const game) {
-    BeginDrawing();
-    ClearBackground(SKYBLUE);
-
-    EndDrawing();
+static void game_draw(const Game *const game) {
+    virtual_window_draw(game->virtual_window);
 }

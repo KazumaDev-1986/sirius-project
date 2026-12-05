@@ -1,0 +1,26 @@
+#ifndef SIRIUS_VIRTUAL_WINDOW_H
+#define SIRIUS_VIRTUAL_WINDOW_H
+
+#include "rl/raylib.h"
+#include "utils.h"
+
+typedef struct {
+  RenderTexture render_texture;
+  Rectangle render_texture_rec;
+  
+} VirtualWindow;
+
+#if defined(__cplusplus)
+extern "C" {
+#endif
+
+Result virtual_window_create(void);
+void virtual_window_update(VirtualWindow *const virtual_window);
+void virtual_window_draw(const VirtualWindow *const virtual_window);
+void virtual_window_destroy(VirtualWindow **virtual_window_ptr);
+
+#if defined(__cplusplus)
+}
+#endif
+
+#endif // SIRIUS_VIRTUAL_WINDOW_H
