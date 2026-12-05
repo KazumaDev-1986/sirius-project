@@ -1,0 +1,87 @@
+#include "include/config.h"
+#include "include/game.h"
+#include "include/rl/raylib.h"
+
+// *************************************
+// Static functions declarated.
+// *************************************
+static void init_raylib(void);
+static void deinit_raylib(void);
+static void game_update(Game *const game);
+static void game_draw(const Game *const game);
+
+// *************************************
+// Public functions implemented.
+// *************************************
+
+Result game_create(void) {
+    Result result = {.data = nullptr, .ok = false};
+    init_raylib();
+
+    Game *game = MemAlloc(sizeof(Game));
+    if (!game) {
+
+        deinit_raylib();
+#if defined(SIRIUS_DEBUG)
+        TraceLog(LOG_ERROR, "[Game] Error to create.");
+#endif
+
+        return result;
+    }
+
+    result.data = game;
+    result.ok = true;
+
+#if defined(SIRIUS_DEBUG)
+    TraceLog(LOG_DEBUG, "[Game] Game pointer created successfully.");
+#endif
+
+    return result;
+}
+
+void game_run(Game *const game) {
+    while (!WindowShouldClose()) {
+        game_update(game);
+        game_draw(game);
+    }
+}
+
+void game_destroy(Game **game_ptr) {
+    if (!game_ptr || !(*game_ptr)) {
+        return;
+    }
+
+    MemFree(*game_ptr);
+    *game_ptr = nullptr;
+#if defined(SIRIUS_DEBUG)
+    TraceLog(LOG_DEBUG, "[Game] Game pointer destroyed successfully.");
+#endif
+    deinit_raylib();
+}
+// *************************************
+// Static functions implemented.
+// *************************************
+static void init_raylib(void) {
+    int log_level = LOG_NONE;
+
+#if defined(SIRIUS_DEBUG)
+    log_level = LOG_DEBUG;
+#endif
+    SetTraceLogLevel(log_level);
+    InitWindow(SIRIUS_WINDOW_WIDTH, SIRIUS_WINDOW_HEIGHT, SIRIUS_WINDOW_TITLE);
+}
+
+static void deinit_raylib(void) {
+    CloseWindow();
+}
+
+static void game_update([[maybe_unused]] Game *const game) {
+    // TODO
+}
+
+static void game_draw([[maybe_unused]] const Game *const game) {
+    BeginDrawing();
+    ClearBackground(SKYBLUE);
+
+    EndDrawing();
+}

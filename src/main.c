@@ -1,8 +1,14 @@
-#include "include/rl/raylib.h"
+#include "include/game.h"
 
 int main(void) {
-    InitWindow(640, 480, "Sirius Project.");
-    CloseWindow();
+    Result result = game_create();
+    if (!result.ok) {
+        return 1;
+    }
+
+    Game *game = result.data;
+    game_run(game);
+    game_destroy(&game);
 
     return 0;
 }

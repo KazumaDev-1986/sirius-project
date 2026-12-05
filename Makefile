@@ -41,9 +41,9 @@ endif
 
 # ── Flags by build type ────────────────────────────
 ifeq ($(BUILD_TYPE),release)
-  CFLAGS += -O2 -DNDEBUG
+  CFLAGS += -O2
 else ifeq ($(BUILD_TYPE),debug)
-  CFLAGS += -g -O0 -DDEBUG
+  CFLAGS += -g -O0 -DSIRIUS_DEBUG
 else
   $(error Invalid BUILD_TYPE: use debug or release)
 endif
