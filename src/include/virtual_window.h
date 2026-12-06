@@ -3,10 +3,12 @@
 
 #include "rl/raylib.h"
 #include "utils.h"
+#include "screen.h"
 
 typedef struct {
   RenderTexture render_texture;
   Rectangle render_texture_rec;
+  Screen current_screen;
   
 } VirtualWindow;
 

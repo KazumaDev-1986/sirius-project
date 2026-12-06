@@ -21,9 +21,7 @@ Result game_create(void) {
     Game *game = MemAlloc(sizeof(Game));
     if (!game) {
         deinit_raylib();
-#if defined(SIRIUS_DEBUG)
         TraceLog(LOG_ERROR, "[Game] Error to create.");
-#endif
 
         return result;
     }
@@ -32,6 +30,7 @@ Result game_create(void) {
 
     Result virtual_window_result = virtual_window_create();
     if (!virtual_window_result.ok) {
+        TraceLog(LOG_ERROR, "[Game] Error to create (virtual window failed).");
         game_destroy(&game);
         return result;
     }

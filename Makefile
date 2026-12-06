@@ -8,7 +8,10 @@ SRC_DIR := src
 OBJ_DIR := obj/$(BUILD_TYPE)
 BIN_DIR := bin/$(BUILD_TYPE)
 
-SRC  := $(wildcard $(SRC_DIR)/*.c)
+# Recursive: every .c under src/, at any nesting depth.
+# (POSIX tools are already a build dependency via clean's rm, so
+#  using find here adds no new requirement to the environment.)
+SRC  := $(shell find $(SRC_DIR) -name '*.c')
 OBJ  := $(SRC:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
 DEP  := $(OBJ:.o=.d)
 
@@ -52,13 +55,12 @@ TARGET := $(BIN_DIR)/$(NAME)$(EXT)
 # ── Rules ──────────────────────────────────────────────
 all: $(TARGET)
 
-$(BIN_DIR) $(OBJ_DIR):
-	@mkdir -p $@
-
-$(TARGET): $(OBJ) | $(BIN_DIR)
+$(TARGET): $(OBJ)
+	@mkdir -p $(dir $@)
 	$(CC) $(OBJ) $(LDFLAGS) -o $@
 
-$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c | $(OBJ_DIR)
+$(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 run: $(TARGET)

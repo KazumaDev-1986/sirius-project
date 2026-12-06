@@ -1,5 +1,6 @@
 #include "include/config.h"
 #include "include/rl/raylib.h"
+#include "include/screen.h"
 #include "include/utils.h"
 #include "include/virtual_window.h"
 #include <math.h>
@@ -20,15 +21,13 @@ Result virtual_window_create(void) {
 
     VirtualWindow *virtual_window = MemAlloc(sizeof(VirtualWindow));
     if (!virtual_window) {
-#if defined(SIRIUS_DEBUG)
         TraceLog(LOG_ERROR, "[VirtualWindow] Error to create.");
-#endif
-
         return result;
     }
 
     render_texture_init(&virtual_window->render_texture);
     render_texture_rec_update(&virtual_window->render_texture, &virtual_window->render_texture_rec);
+    screen_init_to_type(&virtual_window->current_screen, SCREEN_TYPE_CANVAS);
 
     result.data = virtual_window;
     result.ok = true;
@@ -44,6 +43,9 @@ void virtual_window_update(VirtualWindow *const virtual_window) {
         render_texture_rec_update(&virtual_window->render_texture,
                                   &virtual_window->render_texture_rec);
     }
+
+    screen_update(&virtual_window->current_screen);
+    screen_verify_and_change(&virtual_window->current_screen);
 }
 
 void virtual_window_draw(const VirtualWindow *const virtual_window) {
@@ -65,6 +67,7 @@ void virtual_window_destroy(VirtualWindow **virtual_window_ptr) {
         return;
     }
 
+    screen_destroy(&(*virtual_window_ptr)->current_screen);
     render_texture_deinit(&(*virtual_window_ptr)->render_texture);
 
     MemFree(*virtual_window_ptr);
@@ -109,9 +112,8 @@ static void render_texture_rec_update(RenderTexture *const render_texture, Recta
 
 static void render_texture_draw(const VirtualWindow *const virtual_window) {
     BeginTextureMode(virtual_window->render_texture);
-    ClearBackground(SKYBLUE);
 
-    // TODO
+    screen_draw(&virtual_window->current_screen);
 
     EndTextureMode();
 }
