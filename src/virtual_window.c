@@ -1,4 +1,5 @@
 #include "include/config.h"
+#include "include/input_handler.h"
 #include "include/rl/raylib.h"
 #include "include/screen.h"
 #include "include/utils.h"
@@ -44,6 +45,7 @@ void virtual_window_update(VirtualWindow *const virtual_window) {
                                   &virtual_window->render_texture_rec);
     }
 
+    input_handler_update();
     screen_update(&virtual_window->current_screen);
     screen_verify_and_change(&virtual_window->current_screen);
 }

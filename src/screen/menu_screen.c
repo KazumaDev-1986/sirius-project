@@ -1,4 +1,5 @@
 #include "../include/screen.h"
+#include "include/input_handler.h"
 #include "include/rl/raylib.h"
 #include "include/utils.h"
 
@@ -57,7 +58,16 @@ static Result menu_screen_create(void) {
 }
 
 static void menu_screen_update([[maybe_unused]] void *ptr) {
-    // TODO
+    if (!ptr) {
+        return;
+    }
+
+    MenuScreen *menu_screen = ptr;
+
+    // TODO: Only to test input_handler events.
+    if (input_handler_is_pressed(ACTION_TYPE_RIGHT)) {
+        menu_screen->next_type = SCREEN_TYPE_CANVAS;
+    }
 }
 
 static void menu_screen_draw([[maybe_unused]] void *ptr) {
