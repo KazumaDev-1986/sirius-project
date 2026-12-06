@@ -1,16 +1,18 @@
-#include "../include/screen.h"
+#include "include/event_handler.h"
 #include "include/input_handler.h"
 #include "include/rl/raylib.h"
+#include "include/screen.h"
 #include "include/utils.h"
 
 // *************************************
 // Static functions declarated.
 // *************************************
+static ScreenType next_screen_type = SCREEN_TYPE_MENU;
+
 static Result canvas_screen_create(void);
 static void canvas_screen_update(void *ptr);
 static void canvas_screen_draw(void *ptr);
 static void canvas_screen_destroy(void *ptr);
-static ScreenType canvas_screen_get_next_screen_type(void *ptr);
 
 // *************************************
 // Public functions implemented.
@@ -19,7 +21,6 @@ ScreenVTable canvas_screen_vtable = {
     .update = canvas_screen_update,
     .draw = canvas_screen_draw,
     .destroy = canvas_screen_destroy,
-    .get_next_screen_type = canvas_screen_get_next_screen_type,
 };
 
 void canvas_screen_init(Screen *const screen) {
@@ -49,7 +50,6 @@ static Result canvas_screen_create(void) {
     }
 
     canvas_screen->type = SCREEN_TYPE_CANVAS;
-    canvas_screen->next_type = SCREEN_TYPE_UNDEFINED;
 
     result.data = canvas_screen;
     result.ok = true;
@@ -57,29 +57,19 @@ static Result canvas_screen_create(void) {
     return result;
 }
 
-static void canvas_screen_update([[maybe_unused]] void *ptr) {
+static void canvas_screen_update(void *ptr) {
     if (!ptr) {
         return;
     }
 
-    CanvasScreen *canvas_screen = ptr;
-
     // TODO: Only to test input_handler events.
     if (input_handler_is_pressed(ACTION_TYPE_LEFT)) {
-        canvas_screen->next_type = SCREEN_TYPE_MENU;
+        event_handler_emit(EVENT_TYPE_CHANGE_SCREEN, &next_screen_type);
     }
 }
 
 static void canvas_screen_draw([[maybe_unused]] void *ptr) {
     ClearBackground(ORANGE);
-}
-
-static ScreenType canvas_screen_get_next_screen_type(void *ptr) {
-    if (!ptr) {
-        return SCREEN_TYPE_UNDEFINED;
-    }
-
-    return ((CanvasScreen *)ptr)->next_type;
 }
 
 static void canvas_screen_destroy(void *ptr) {

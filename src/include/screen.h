@@ -12,7 +12,6 @@ typedef struct {
     void (*update)(void *);
     void (*draw)(void *);
     void (*destroy)(void *);
-    ScreenType (*get_next_screen_type)(void *);
 
 } ScreenVTable;
 
@@ -24,20 +23,18 @@ typedef struct {
 
 typedef struct {
     ScreenType type;
-    ScreenType next_type;
 
 } MenuScreen;
 
 typedef struct {
     ScreenType type;
-    ScreenType next_type;
 
 } CanvasScreen;
 
 #if defined(__cplusplus)
 extern "C" {
 #endif
-void screen_init_to_type(Screen *const screen, ScreenType type);
+void screen_init(Screen *const screen, ScreenType type);
 void screen_verify_and_change(Screen *const screen);
 void screen_update(Screen *const screen);
 void screen_draw(const Screen *const screen);

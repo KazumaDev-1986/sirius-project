@@ -1,26 +1,25 @@
-#include "../include/screen.h"
+#include "include/event_handler.h"
+#include "include/screen.h"
+
+#if defined(SIRIUS_DEBUG)
 #include "include/rl/raylib.h"
+#endif
 
 // *************************************
 // Static functions declarated.
 // *************************************
+static ScreenType next_screen_type = SCREEN_TYPE_UNDEFINED;
+
+static void screen_change_by_type(Screen *const screen, ScreenType type);
+static void change_screen_event(const void *data);
 
 // *************************************
 // Public functions implemented.
 // *************************************
-void screen_init_to_type(Screen *const screen, ScreenType type) {
-    switch (type) {
-        case SCREEN_TYPE_MENU:
-            menu_screen_init(screen);
-            break;
+void screen_init(Screen *const screen, ScreenType type) {
 
-        case SCREEN_TYPE_CANVAS:
-            canvas_screen_init(screen);
-            break;
-
-        default:
-            break;
-    }
+    event_handler_subscribe(EVENT_TYPE_CHANGE_SCREEN, change_screen_event);
+    screen_change_by_type(screen, type);
 }
 
 void screen_verify_and_change(Screen *const screen) {
@@ -28,17 +27,16 @@ void screen_verify_and_change(Screen *const screen) {
         return;
     }
 
-    ScreenType next_type = screen->vtable->get_next_screen_type(screen->data);
-    if (next_type == SCREEN_TYPE_UNDEFINED) {
+    if (next_screen_type == SCREEN_TYPE_UNDEFINED) {
         return;
     }
 
     screen_destroy(screen);
-    screen_init_to_type(screen, next_type);
-
+    screen_change_by_type(screen, next_screen_type);
 #if defined(SIRIUS_DEBUG)
-    TraceLog(LOG_DEBUG, "[Screen] Screen changed to type %d.", (int)next_type);
+    TraceLog(LOG_DEBUG, "[Screen] Screen changed to type %d.", (int)next_screen_type);
 #endif
+    next_screen_type = SCREEN_TYPE_UNDEFINED;
 }
 
 void screen_update(Screen *const screen) {
@@ -68,3 +66,26 @@ void screen_destroy(Screen *const screen) {
 // *************************************
 // Static functions implemented.
 // *************************************
+static void screen_change_by_type(Screen *const screen, ScreenType type) {
+    switch (type) {
+        case SCREEN_TYPE_MENU:
+            menu_screen_init(screen);
+            break;
+
+        case SCREEN_TYPE_CANVAS:
+            canvas_screen_init(screen);
+            break;
+
+        default:
+            break;
+    }
+}
+
+static void change_screen_event(const void *data) {
+    if (!data) {
+        return;
+    }
+
+    const ScreenType *type = data;
+    next_screen_type = *type;
+}
