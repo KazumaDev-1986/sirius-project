@@ -28,7 +28,7 @@ Result virtual_window_create(void) {
 
     render_texture_init(&virtual_window->render_texture);
     render_texture_rec_update(&virtual_window->render_texture, &virtual_window->render_texture_rec);
-    screen_init(&virtual_window->current_screen, SCREEN_TYPE_CANVAS);
+    screen_init(&virtual_window->current_screen, SCREEN_TYPE_GAMEPLAY);
 
     result.data = virtual_window;
     result.ok = true;

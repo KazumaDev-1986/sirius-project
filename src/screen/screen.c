@@ -72,8 +72,8 @@ static void screen_change_by_type(Screen *const screen, ScreenType type) {
             menu_screen_init(screen);
             break;
 
-        case SCREEN_TYPE_CANVAS:
-            canvas_screen_init(screen);
+        case SCREEN_TYPE_GAMEPLAY:
+            gameplay_screen_init(screen);
             break;
 
         default:

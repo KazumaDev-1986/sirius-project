@@ -7,7 +7,7 @@
 // *************************************
 // Static functions declarated.
 // *************************************
-static ScreenType next_screen_type = SCREEN_TYPE_CANVAS;
+static ScreenType next_screen_type = SCREEN_TYPE_GAMEPLAY;
 
 static Result menu_screen_create(void);
 static void menu_screen_update(void *ptr);

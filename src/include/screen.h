@@ -4,7 +4,7 @@
 typedef enum {
     SCREEN_TYPE_UNDEFINED,
     SCREEN_TYPE_MENU,
-    SCREEN_TYPE_CANVAS,
+    SCREEN_TYPE_GAMEPLAY,
 
 } ScreenType;
 
@@ -29,7 +29,7 @@ typedef struct {
 typedef struct {
     ScreenType type;
 
-} CanvasScreen;
+} GameplayScreen;
 
 #if defined(__cplusplus)
 extern "C" {
@@ -41,7 +41,7 @@ void screen_draw(const Screen *const screen);
 void screen_destroy(Screen *const screen);
 
 void menu_screen_init(Screen *const screen);
-void canvas_screen_init(Screen *const screen);
+void gameplay_screen_init(Screen *const screen);
 
 #if defined(__cplusplus)
 }
