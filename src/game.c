@@ -4,6 +4,11 @@
 #include "include/virtual_window.h"
 
 // *************************************
+// Static data declared.
+// *************************************
+static float accumulator = 0.0f;
+
+// *************************************
 // Static functions declarated.
 // *************************************
 static void init_raylib(void);
@@ -49,7 +54,13 @@ Result game_create(void) {
 
 void game_run(Game *const game) {
     while (!WindowShouldClose()) {
-        game_update(game);
+        accumulator += GetFrameTime();
+
+        while (accumulator >= SIRIUS_FIXED_TIMESTEP) {
+            game_update(game);
+            accumulator -= SIRIUS_FIXED_TIMESTEP;
+        }
+
         game_draw(game);
     }
 }
