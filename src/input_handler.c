@@ -1,5 +1,6 @@
 #include "include/input_handler.h"
 #include "include/rl/raylib.h"
+#include <string.h>
 
 // *************************************
 // Static functions declarated.
@@ -37,6 +38,10 @@ bool input_handler_is_down(ActionType action) {
 
 bool input_handler_is_pressed(ActionType action) {
     return is_action_pressed[action];
+}
+
+void input_handler_consume_edges(void) {
+    memset(is_action_pressed, 0, sizeof(is_action_pressed));
 }
 
 // *************************************

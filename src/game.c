@@ -1,12 +1,8 @@
 #include "include/config.h"
 #include "include/game.h"
+#include "include/input_handler.h"
 #include "include/rl/raylib.h"
 #include "include/virtual_window.h"
-
-// *************************************
-// Static data declared.
-// *************************************
-static float accumulator = 0.0f;
 
 // *************************************
 // Static functions declarated.
@@ -53,11 +49,21 @@ Result game_create(void) {
 }
 
 void game_run(Game *const game) {
+    float accumulator = 0.0f;
+
     while (!WindowShouldClose()) {
-        accumulator += GetFrameTime();
+        input_handler_update();
+
+        float frame_time = GetFrameTime();
+        if (frame_time > SIRIUS_FRAME_TIME) {
+            frame_time = SIRIUS_FRAME_TIME;
+        }
+
+        accumulator += frame_time;
 
         while (accumulator >= SIRIUS_FIXED_TIMESTEP) {
             game_update(game);
+            input_handler_consume_edges();
             accumulator -= SIRIUS_FIXED_TIMESTEP;
         }
 
@@ -89,9 +95,8 @@ static void init_raylib(void) {
     log_level = LOG_DEBUG;
 #endif
     SetTraceLogLevel(log_level);
-    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
     InitWindow(SIRIUS_WINDOW_WIDTH, SIRIUS_WINDOW_HEIGHT, SIRIUS_WINDOW_TITLE);
-    SetTargetFPS(SIRIUS_WINDOW_FPS);
 }
 
 static void deinit_raylib(void) {
