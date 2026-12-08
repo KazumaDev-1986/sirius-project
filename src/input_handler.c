@@ -28,7 +28,7 @@ void input_handler_update(void) {
                           IsGamepadButtonPressed(0, input_actions[i].button);
 
         is_action_down[i] = is_down;
-        is_action_pressed[i] = is_pressed;
+        is_action_pressed[i] = is_action_pressed[i] || is_pressed;
     }
 }
 
