@@ -56,14 +56,15 @@ static Result gameplay_screen_create(void) {
         return result;
     }
 
-    Result result_map = map_create("");
+    Result result_map = map_create("data/maps/level_00.map");
     if (!result_map.ok) {
         canvas_destroy((Canvas **)&(result_canvas.data));
         MemFree(gameplay_screen);
         return result;
     }
 
-    Result result_player = player_create((Vector2){5, 9}, (Vector2){1.0f, 0.0f});
+    Result result_player =
+        player_create(((Map *)(result_map.data))->player_spawn, (Vector2){1.0f, 0.0f});
     if (!result_player.ok) {
         map_destroy((Map **)&(result_map.data));
         canvas_destroy((Canvas **)&(result_canvas.data));

@@ -1,27 +1,20 @@
 #include "include/map.h"
 #include "include/rl/raylib.h"
+#include <stddef.h>
+#include <stdio.h>
+#include <string.h>
 
-// *************************************
-// Static data declarated.
-// *************************************
-// TODO: Remove
-static const char *data[] = {
-    "####################", "#........#.........#", "#........#.........#", "#.................#",
-    "#........#.........#", "#........#.........#", "##########....#....#", "#........#....#....#",
-    "#.................#",  "#........#....#....#", "#........#.........#", "####################"};
+#define SIRIUS_MAX_LINE_SIZE 256
 
 // *************************************
 // Static functions declarated.
 // *************************************
+static bool load_map(Map *const map, const char *file_name);
 
 // *************************************
 // Public functions implemented.
 // *************************************
-Result map_create([[maybe_unused]] const char *filename) {
-    // TODO: Remove width and height
-    unsigned int width = 20;
-    unsigned int height = 12;
-
+Result map_create(const char *file_name) {
     Result result = {};
     Map *map = MemAlloc(sizeof(*map));
     if (!map) {
@@ -29,27 +22,13 @@ Result map_create([[maybe_unused]] const char *filename) {
         return result;
     }
 
-    unsigned int size = width * height;
-    MapCellType *cells = MemAlloc(sizeof(*cells) * size);
-    if (!cells) {
+    *map = (Map){};
+    bool loaded = load_map(map, file_name);
+    if (!loaded) {
         TraceLog(LOG_ERROR, "[Map] Error to create MapCellType.");
         MemFree(map);
         return result;
     }
-
-    // for (unsigned int i = 0; i < size; ++i) {
-    //     cells[i] = MAP_CELL_TYPE_UNDEFINED;
-    // }
-    for (unsigned int i = 0; i < height; ++i) {
-        for (unsigned int j = 0; j < width; ++j) {
-            unsigned int index = i * width + j;
-            cells[index] = data[i][j];
-        }
-    }
-
-    map->width = width;
-    map->height = height;
-    map->cells = cells;
 
     result.data = map;
     result.ok = true;
@@ -81,3 +60,65 @@ void map_destroy(Map **map_ptr) {
 // *************************************
 // Static functions implemented.
 // *************************************
+static bool load_map(Map *const map, const char *file_name) {
+    FILE *file = fopen(file_name, "r");
+    if (!file) {
+        TraceLog(LOG_ERROR, "[MAP] Error to load file: %s", file_name);
+        return false;
+    }
+
+    char line[SIRIUS_MAX_LINE_SIZE];
+    bool has_error = false;
+    bool has_player_spawn = false;
+
+    while (fgets(line, sizeof(line), file)) {
+        size_t length = strlen(line);
+        bool has_newline = length > 0 && line[length - 1] == '\n';
+        if (has_newline) {
+            --length;
+        }
+
+        if (length == 0) {
+            continue;
+        }
+
+        if (map->width > 0 && map->width != length) {
+            has_error = true;
+            break;
+        }
+
+        map->width = length;
+
+        MapCellType *cells =
+            MemRealloc(map->cells, (map->height + 1) * map->width * sizeof(*cells));
+        if (!cells) {
+            has_error = true;
+            break;
+        }
+
+        map->cells = cells;
+
+        for (size_t j = 0; j < map->width; ++j) {
+            MapCellType tile = (MapCellType)line[j];
+            if (tile == MAP_CELL_TYPE_PLAYER_SPAWN) {
+                has_player_spawn = true;
+                map->player_spawn = (Vector2){j, map->height};
+                tile = MAP_CELL_TYPE_GROUND;
+            }
+
+            map->cells[map->height * map->width + j] = tile;
+        }
+
+        ++map->height;
+    }
+
+    fclose(file);
+    if (has_error || !has_player_spawn) {
+        TraceLog(LOG_ERROR, "[MAP] Error to load file: %s", file_name);
+        MemFree(map->cells);
+        map->cells = nullptr;
+        return false;
+    }
+
+    return true;
+}

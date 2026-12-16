@@ -1,19 +1,24 @@
 #ifndef SIRIUS_MAP_H
 #define SIRIUS_MAP_H
 
+#include "include/rl/raylib.h"
 #include "include/utils.h"
 
 typedef enum {
     MAP_CELL_TYPE_UNDEFINED = '?',
     MAP_CELL_TYPE_WALL = '#',
+    MAP_CELL_TYPE_BRICK = '%',
     MAP_CELL_TYPE_GROUND = '.',
+    MAP_CELL_TYPE_PLAYER_SPAWN = 'P',
+
 } MapCellType;
 
 typedef struct {
     unsigned int width;
     unsigned int height;
     MapCellType *cells;
-
+    Vector2 player_spawn;
+    
 } Map;
 
 #if defined(__cplusplus)

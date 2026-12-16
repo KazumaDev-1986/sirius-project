@@ -56,7 +56,7 @@ void player_update(Player *const player) {
 // Static functions implemented.
 // *************************************
 static void player_action_trigger(Player *const player) {
-    float velocity = 0.1f;
+    float velocity = 0.06f;
 
     if (input_handler_is_down(ACTION_TYPE_UP)) {
         player->camera.position.x += player->camera.direction.x * velocity;
@@ -68,9 +68,9 @@ static void player_action_trigger(Player *const player) {
     }
 
     if (input_handler_is_down(ACTION_TYPE_LEFT)) {
-        player_rotate(&player->camera, -1.0f * DEG2RAD);
+        player_rotate(&player->camera, -2.0f * DEG2RAD);
     } else if (input_handler_is_down(ACTION_TYPE_RIGHT)) {
-        player_rotate(&player->camera, 1.0f * DEG2RAD);
+        player_rotate(&player->camera, 2.0f * DEG2RAD);
     }
 }
 
