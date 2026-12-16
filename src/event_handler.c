@@ -29,7 +29,7 @@ void event_handler_subscribe(EventType type, EventCallback callback) {
 
     for (unsigned int i = 0; i < channel->count; ++i) {
         if (channel->callback[i] == callback) {
-            return; // Already subscribed, nothing to do.
+            return;
         }
     }
 

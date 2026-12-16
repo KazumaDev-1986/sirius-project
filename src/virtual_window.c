@@ -14,6 +14,12 @@ static void render_texture_rec_update(RenderTexture *const render_texture, Recta
 static void render_texture_draw(const VirtualWindow *const virtual_window);
 
 // *************************************
+// Static data declarated.
+// *************************************
+static int last_window_width = 0;
+static int last_window_height = 0;
+
+// *************************************
 // Public functions implemented.
 // *************************************
 Result virtual_window_create(void) {
@@ -39,11 +45,7 @@ Result virtual_window_create(void) {
 }
 
 void virtual_window_update(VirtualWindow *const virtual_window) {
-    if (IsWindowResized()) {
-        render_texture_rec_update(&virtual_window->render_texture,
-                                  &virtual_window->render_texture_rec);
-    }
-
+    render_texture_rec_update(&virtual_window->render_texture, &virtual_window->render_texture_rec);
     screen_update(&virtual_window->current_screen);
     screen_verify_and_change(&virtual_window->current_screen);
 }
@@ -91,11 +93,21 @@ static void render_texture_deinit(RenderTexture *const render_texture) {
 }
 
 static void render_texture_rec_update(RenderTexture *const render_texture, Rectangle *const rec) {
+    int window_width = GetScreenWidth();
+    int window_height = GetScreenHeight();
+
+    if ((window_width == last_window_width) && (window_height == last_window_height)) {
+        return; // Window size did not change.
+    }
+
+    last_window_width = window_width;
+    last_window_height = window_height;
+
     int virtual_width = render_texture->texture.width;
     int virtual_height = render_texture->texture.height;
 
-    float scale_w = (float)GetScreenWidth() / virtual_width;
-    float scale_h = (float)GetScreenHeight() / virtual_height;
+    float scale_w = (float)window_width / virtual_width;
+    float scale_h = (float)window_height / virtual_height;
     float scale = fminf(scale_w, scale_h);
 
     int width = virtual_width * scale;

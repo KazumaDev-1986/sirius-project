@@ -2,12 +2,17 @@
 #define SIRIUS_CANVAS_H
 
 #include "config.h"
+#include "include/map.h"
+#include "include/raycast_camera.h"
 #include "include/rl/raylib.h"
 #include "utils.h"
 
 typedef struct {
-    unsigned int buffer[SIRIUS_VIRTUAL_WINDOW_WIDTH * SIRIUS_VIRTUAL_WINDOW_HEIGHT];
+    Color buffer_color[SIRIUS_VIRTUAL_WINDOW_AREA];
     Texture texture;
+    Map *map;
+    RaycastCamera raycast_camera;
+
 } Canvas;
 
 #if defined(__cplusplus)
