@@ -3,7 +3,7 @@
 
 #define SIRIUS
 
-#define SIRIUS_WINDOW_WIDTH 800
+#define SIRIUS_WINDOW_WIDTH 960
 #define SIRIUS_WINDOW_HEIGHT 600
 #define SIRIUS_WINDOW_TITLE "Sirius Project."
 

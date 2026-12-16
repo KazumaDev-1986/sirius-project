@@ -85,6 +85,7 @@ void game_destroy(Game **game_ptr) {
 #endif
     deinit_raylib();
 }
+
 // *************************************
 // Static functions implemented.
 // *************************************

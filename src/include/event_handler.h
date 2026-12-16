@@ -4,7 +4,8 @@
 #include "config.h"
 
 typedef enum {
-    EVENT_TYPE_CHANGE_SCREEN,
+    EVENT_TYPE_SCREEN_CHANGE,
+    EVENT_TYPE_PLAYER_MOVEMENT,
     EVENT_TYPE_COUNT,
 } EventType;
 

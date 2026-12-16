@@ -12,7 +12,9 @@
 // *************************************
 // Static functions declarated.
 // *************************************
-static void buffer_color_update(Canvas *const canvas);
+static void buffer_color_update(Canvas *const canvas, const Map *const map,
+                                const RaycastCamera *const camera);
+static void clean_texture(Color *buffer_color);
 
 // *************************************
 // Public functions implemented.
@@ -25,29 +27,11 @@ Result canvas_create(int width, int height, Color background) {
         return result;
     }
 
-    Result result_map = map_create("Add some path xD"); // TODO: path of map.
-    if (!result_map.ok) {
-        MemFree(canvas);
-        return result;
-    }
-
-    canvas->map = result_map.data;
-
-    canvas->raycast_camera = (RaycastCamera){0};
-    canvas->raycast_camera.position.x = 5.0f;
-    canvas->raycast_camera.position.y = 9.0f;
-    canvas->raycast_camera.direction.x = 1.0f;
-    canvas->raycast_camera.direction.y = 0.0f;
-    canvas->raycast_camera.plane.x = 0.0f;
-    canvas->raycast_camera.plane.y = 0.66f;
-
     Image image = GenImageColor(width, height, background);
     canvas->texture = LoadTextureFromImage(image);
     UnloadImage(image);
 
-    for (unsigned int i = 0; i < SIRIUS_VIRTUAL_WINDOW_AREA; ++i) {
-        canvas->buffer_color[i] = BLACK;
-    }
+    clean_texture(canvas->buffer_color);
     UpdateTexture(canvas->texture, canvas->buffer_color);
 
     result.data = canvas;
@@ -60,8 +44,8 @@ Result canvas_create(int width, int height, Color background) {
     return result;
 }
 
-void canvas_update(Canvas *const canvas) {
-    buffer_color_update(canvas);
+void canvas_update(Canvas *const canvas, const Map *const map, const RaycastCamera *const camera) {
+    buffer_color_update(canvas, map, camera);
 }
 
 void canvas_draw(const Canvas *const canvas) {
@@ -72,10 +56,6 @@ void canvas_draw(const Canvas *const canvas) {
 void canvas_destroy(Canvas **canvas_ptr) {
     if (!canvas_ptr || !(*canvas_ptr)) {
         return;
-    }
-
-    if ((*canvas_ptr)->map) {
-        map_destroy(&(*canvas_ptr)->map);
     }
 
     UnloadTexture((*canvas_ptr)->texture);
@@ -90,18 +70,17 @@ void canvas_destroy(Canvas **canvas_ptr) {
 // *************************************
 // Static functions implemented.
 // *************************************
-static void buffer_color_update(Canvas *const canvas) {
-    // for (unsigned int i = 0; i < SIRIUS_VIRTUAL_WINDOW_AREA; ++i) {
-    //     canvas->buffer_color[i] = BLACK;
-    // }
+static void buffer_color_update(Canvas *const canvas, const Map *const map,
+                                const RaycastCamera *const camera) {
+    clean_texture(canvas->buffer_color);
 
     for (unsigned int x = 0; x < SIRIUS_VIRTUAL_WINDOW_WIDTH; ++x) {
         float cam_x = 2.0f * (float)x / SIRIUS_VIRTUAL_WINDOW_WIDTH - 1.0f;
         Vector2 direction = {0};
-        direction.x = canvas->raycast_camera.direction.x + canvas->raycast_camera.plane.x * cam_x;
-        direction.y = canvas->raycast_camera.direction.y + canvas->raycast_camera.plane.y * cam_x;
+        direction.x = camera->direction.x + camera->plane.x * cam_x;
+        direction.y = camera->direction.y + camera->plane.y * cam_x;
 
-        RayHit ray = cast_ray(canvas->map, canvas->raycast_camera.position, direction);
+        RayHit ray = cast_ray(map, camera->position, direction);
         // TODO: Save zbuffer[x]
 
         float height = (float)SIRIUS_VIRTUAL_WINDOW_HEIGHT / ray.distance;
@@ -119,5 +98,11 @@ static void buffer_color_update(Canvas *const canvas) {
             canvas->buffer_color[y * SIRIUS_VIRTUAL_WINDOW_WIDTH + x] =
                 (ray.hit_horizontal == 0) ? GRAY : DARKGRAY;
         }
+    }
+}
+
+static void clean_texture(Color *buffer_color) {
+    for (unsigned int i = 0; i < SIRIUS_VIRTUAL_WINDOW_AREA; ++i) {
+        buffer_color[i] = BLACK;
     }
 }

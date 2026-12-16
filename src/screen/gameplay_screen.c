@@ -1,7 +1,7 @@
 #include "include/canvas.h"
 #include "include/config.h"
-#include "include/event_handler.h"
-#include "include/input_handler.h"
+#include "include/map.h"
+#include "include/player.h"
 #include "include/rl/raylib.h"
 #include "include/screen.h"
 #include "include/utils.h"
@@ -9,8 +9,6 @@
 // *************************************
 // Static functions declarated.
 // *************************************
-static ScreenType next_screen_type = SCREEN_TYPE_MENU;
-
 static Result gameplay_screen_create(void);
 static void gameplay_screen_update(void *ptr);
 static void gameplay_screen_draw(void *ptr);
@@ -58,7 +56,24 @@ static Result gameplay_screen_create(void) {
         return result;
     }
 
+    Result result_map = map_create("");
+    if (!result_map.ok) {
+        canvas_destroy((Canvas **)&(result_canvas.data));
+        MemFree(gameplay_screen);
+        return result;
+    }
+
+    Result result_player = player_create((Vector2){5, 9}, (Vector2){1.0f, 0.0f});
+    if (!result_player.ok) {
+        map_destroy((Map **)&(result_map.data));
+        canvas_destroy((Canvas **)&(result_canvas.data));
+        MemFree(gameplay_screen);
+        return result;
+    }
+
     gameplay_screen->type = SCREEN_TYPE_GAMEPLAY;
+    gameplay_screen->map = result_map.data;
+    gameplay_screen->player = result_player.data;
     gameplay_screen->canvas = result_canvas.data;
 
     result.data = gameplay_screen;
@@ -73,12 +88,8 @@ static void gameplay_screen_update(void *ptr) {
     }
 
     GameplayScreen *game_screen = ptr;
-    canvas_update(game_screen->canvas);
-
-    // TODO: Only to test input_handler events.
-    if (input_handler_is_pressed(ACTION_TYPE_LEFT)) {
-        event_handler_emit(EVENT_TYPE_CHANGE_SCREEN, &next_screen_type);
-    }
+    player_update(game_screen->player);
+    canvas_update(game_screen->canvas, game_screen->map, &game_screen->player->camera);
 }
 
 static void gameplay_screen_draw(void *ptr) {
@@ -97,6 +108,14 @@ static void gameplay_screen_destroy(void *ptr) {
     }
 
     GameplayScreen **gameplay_screen_ptr = ptr;
+    if ((*gameplay_screen_ptr)->player) {
+        player_destroy(&(*gameplay_screen_ptr)->player);
+    }
+
+    if ((*gameplay_screen_ptr)->map) {
+        map_destroy(&(*gameplay_screen_ptr)->map);
+    }
+
     canvas_destroy(&(*gameplay_screen_ptr)->canvas);
 
     MemFree(*gameplay_screen_ptr);

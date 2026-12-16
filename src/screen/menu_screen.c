@@ -64,7 +64,7 @@ static void menu_screen_update(void *ptr) {
 
     // TODO: Only to test input_handler events.
     if (input_handler_is_pressed(ACTION_TYPE_RIGHT)) {
-        event_handler_emit(EVENT_TYPE_CHANGE_SCREEN, &next_screen_type);
+        event_handler_emit(EVENT_TYPE_SCREEN_CHANGE, &next_screen_type);
     }
 }
 

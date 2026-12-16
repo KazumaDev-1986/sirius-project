@@ -18,7 +18,7 @@ static void change_screen_event(const void *data);
 // *************************************
 void screen_init(Screen *const screen, ScreenType type) {
 
-    event_handler_subscribe(EVENT_TYPE_CHANGE_SCREEN, change_screen_event);
+    event_handler_subscribe(EVENT_TYPE_SCREEN_CHANGE, change_screen_event);
     screen_change_by_type(screen, type);
 }
 

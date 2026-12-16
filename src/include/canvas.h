@@ -10,8 +10,6 @@
 typedef struct {
     Color buffer_color[SIRIUS_VIRTUAL_WINDOW_AREA];
     Texture texture;
-    Map *map;
-    RaycastCamera raycast_camera;
 
 } Canvas;
 
@@ -20,7 +18,7 @@ extern "C" {
 #endif
 
 Result canvas_create(int width, int height, Color background);
-void canvas_update(Canvas *const canvas);
+void canvas_update(Canvas *const canvas, const Map *const map, const RaycastCamera *const camera);
 void canvas_draw(const Canvas *const canvas);
 void canvas_destroy(Canvas **canvas_ptr);
 
