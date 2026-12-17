@@ -1,14 +1,20 @@
 #include "include/game.h"
+#include <stdlib.h>
 
 int main(void) {
+    int exit_code = EXIT_FAILURE;
+
     Result result = game_create();
     if (!result.ok) {
-        return 1;
+        return exit_code;
     }
 
     Game *game = result.data;
-    game_run(game);
+    if (game_run(game)) {
+        exit_code = EXIT_SUCCESS;
+    }
+
     game_destroy(&game);
 
-    return 0;
+    return exit_code;
 }

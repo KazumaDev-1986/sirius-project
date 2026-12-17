@@ -13,7 +13,7 @@ extern "C" {
 #endif
 
 Result game_create(void);
-void game_run(Game *const game);
+bool game_run(Game *const game);
 void game_destroy(Game **game_ptr);
 
 #if defined(__cplusplus)

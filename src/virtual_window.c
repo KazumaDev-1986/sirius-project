@@ -34,6 +34,9 @@ Result virtual_window_create(void) {
     render_texture_init(&virtual_window->render_texture);
     render_texture_rec_update(&virtual_window->render_texture, &virtual_window->render_texture_rec);
     screen_init(&virtual_window->current_screen, SCREEN_TYPE_GAMEPLAY);
+    if (!virtual_window->current_screen.data) {
+        return result;
+    }
 
     result.data = virtual_window;
     result.ok = true;
@@ -44,10 +47,11 @@ Result virtual_window_create(void) {
     return result;
 }
 
-void virtual_window_update(VirtualWindow *const virtual_window) {
+bool virtual_window_update(VirtualWindow *const virtual_window) {
     render_texture_rec_update(&virtual_window->render_texture, &virtual_window->render_texture_rec);
     screen_update(&virtual_window->current_screen);
     screen_verify_and_change(&virtual_window->current_screen);
+    return !!virtual_window->current_screen.data;
 }
 
 void virtual_window_draw(const VirtualWindow *const virtual_window) {

@@ -33,6 +33,12 @@ void screen_verify_and_change(Screen *const screen) {
 
     screen_destroy(screen);
     screen_change_by_type(screen, next_screen_type);
+    if (!screen->data) {
+        TraceLog(LOG_ERROR, "[Screen] Error to change screen to type %d.", (int)next_screen_type);
+        next_screen_type = SCREEN_TYPE_UNDEFINED;
+        return;
+    }
+
 #if defined(SIRIUS_DEBUG)
     TraceLog(LOG_DEBUG, "[Screen] Screen changed to type %d.", (int)next_screen_type);
 #endif

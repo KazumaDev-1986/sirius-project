@@ -9,7 +9,7 @@
 // *************************************
 static void init_raylib(void);
 static void deinit_raylib(void);
-static void game_update(Game *const game);
+[[nodiscard]] static bool game_update(Game *const game);
 static void game_draw(const Game *const game);
 
 // *************************************
@@ -48,7 +48,7 @@ Result game_create(void) {
     return result;
 }
 
-void game_run(Game *const game) {
+bool game_run(Game *const game) {
     float accumulator = 0.0f;
 
     while (!WindowShouldClose()) {
@@ -62,13 +62,17 @@ void game_run(Game *const game) {
         accumulator += frame_time;
 
         while (accumulator >= SIRIUS_FIXED_TIMESTEP) {
-            game_update(game);
+            if (!game_update(game)) {
+                return false;
+            }
             input_handler_consume_edges();
             accumulator -= SIRIUS_FIXED_TIMESTEP;
         }
 
         game_draw(game);
     }
+
+    return true;
 }
 
 void game_destroy(Game **game_ptr) {
@@ -104,8 +108,8 @@ static void deinit_raylib(void) {
     CloseWindow();
 }
 
-static void game_update(Game *const game) {
-    virtual_window_update(game->virtual_window);
+static bool game_update(Game *const game) {
+    return virtual_window_update(game->virtual_window);
 }
 
 static void game_draw(const Game *const game) {
