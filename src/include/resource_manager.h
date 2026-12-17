@@ -12,6 +12,7 @@ typedef enum {
 typedef struct {
     Texture atlas;
     Rectangle items[WALL_TEXTURE_TYPE_COUNT];
+    Color *pixels[WALL_TEXTURE_TYPE_COUNT];
     unsigned int count;
 
 } WallTexture;
@@ -28,6 +29,7 @@ extern "C" {
 bool resource_manager_init(void);
 void resource_manager_deinit(void);
 const ResourceManager *resource_manager_get(void);
+const Color *resource_manager_wall_pixels(WallTextureType type);
 
 #if defined(__cplusplus)
 }

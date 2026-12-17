@@ -13,6 +13,13 @@ typedef struct {
 
 } Canvas;
 
+typedef struct {
+    float height;
+    int top;
+    int start;
+    int end;
+} WallSlice;
+
 #if defined(__cplusplus)
 extern "C" {
 #endif

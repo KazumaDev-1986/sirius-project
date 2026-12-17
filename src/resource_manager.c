@@ -51,6 +51,13 @@ void resource_manager_deinit(void) {
     }
 
     if (manager->walls.atlas.id != 0 && manager->walls.atlas.width != 0) {
+        for (unsigned int i = 0; i < manager->walls.count; ++i) {
+            if (manager->walls.pixels[i]) {
+                UnloadImageColors(manager->walls.pixels[i]);
+                manager->walls.pixels[i] = nullptr;
+            }
+        }
+
         UnloadTexture(manager->walls.atlas);
     }
 
@@ -64,6 +71,21 @@ void resource_manager_deinit(void) {
 
 const ResourceManager *resource_manager_get(void) {
     return manager;
+}
+
+const Color *resource_manager_wall_pixels(WallTextureType type) {
+    if (!manager) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to get wall pixels: not initialized.");
+        return nullptr;
+    }
+
+    if (type < 0 || type >= WALL_TEXTURE_TYPE_COUNT) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to get wall pixels: invalid type %d.",
+                 (int)type);
+        return nullptr;
+    }
+
+    return manager->walls.pixels[type];
 }
 
 // *************************************
@@ -86,18 +108,27 @@ static bool load_wall_texture(ResourceManager *const manager) {
         return loaded;
     }
 
-    int width = walls->atlas.width / SIRIUS_TILE_SIZE;
-    int height = walls->atlas.height / SIRIUS_TILE_SIZE;
+    int segments_x = walls->atlas.width / SIRIUS_TILE_SIZE;
+    int segments_y = walls->atlas.height / SIRIUS_TILE_SIZE;
 
-    for (int y = 0; y < height && walls->count < WALL_TEXTURE_TYPE_COUNT; ++y) {
-        for (int x = 0; x < width && walls->count < WALL_TEXTURE_TYPE_COUNT; ++x) {
+    for (int y = 0; y < segments_y && walls->count < WALL_TEXTURE_TYPE_COUNT; ++y) {
+        for (int x = 0; x < segments_x && walls->count < WALL_TEXTURE_TYPE_COUNT; ++x) {
             Rectangle rec = {x * SIRIUS_TILE_SIZE, y * SIRIUS_TILE_SIZE, SIRIUS_TILE_SIZE,
                              SIRIUS_TILE_SIZE};
 
-            walls->items[y * width + x] = rec;
+            walls->items[y * segments_x + x] = rec;
             ++walls->count;
         }
     }
+
+    Image atlas_image = LoadImageFromTexture(walls->atlas);
+    for (unsigned int i = 0; i < walls->count; ++i) {
+        Image tile = ImageFromImage(atlas_image, walls->items[i]);
+        walls->pixels[i] = LoadImageColors(tile);
+        UnloadImage(tile);
+    }
+
+    UnloadImage(atlas_image);
 
     loaded = true;
     return loaded;

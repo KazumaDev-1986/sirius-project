@@ -1,3 +1,4 @@
+#include "include/map.h"
 #include "include/raycaster.h"
 #include <math.h>
 
@@ -45,7 +46,7 @@ RayHit cast_ray(const Map *const map, Vector2 position, Vector2 direction) {
         }
 
         unsigned int index = cell_y * map->width + cell_x;
-        if (map->cells[index] == MAP_CELL_TYPE_WALL) {
+        if (map->cells[index] != MAP_CELL_TYPE_GROUND) {
             break;
         }
     }
