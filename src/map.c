@@ -1,5 +1,7 @@
+#include "include/config.h"
 #include "include/map.h"
 #include "include/rl/raylib.h"
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -55,6 +57,38 @@ void map_destroy(Map **map_ptr) {
 #if defined(SIRIUS_DEBUG)
     TraceLog(LOG_DEBUG, "[Map] Map pointer destroyed successfully.");
 #endif
+}
+
+bool map_is_walkable(const Map *const map, Vector2 position) {
+    if (!map) {
+        return false;
+    }
+
+    if ((position.x < 0 || position.x >= map->width) ||
+        (position.y < 0 || position.y >= map->height)) {
+        return false;
+    }
+
+    float radius = SIRIUS_PLAYER_COLLISION_RADIUS;
+    int cell_x_start = (int)floorf(position.x - radius);
+    int cell_x_end = (int)floorf(position.x + radius);
+    int cell_y_start = (int)floorf(position.y - radius);
+    int cell_y_end = (int)floorf(position.y + radius);
+
+    for (int cell_y = cell_y_start; cell_y <= cell_y_end; ++cell_y) {
+        for (int cell_x = cell_x_start; cell_x <= cell_x_end; ++cell_x) {
+            if (cell_x < 0 || cell_x >= (int)map->width || cell_y < 0 ||
+                cell_y >= (int)map->height) {
+                return false;
+            }
+
+            if (map->cells[cell_y * map->width + cell_x] != MAP_CELL_TYPE_GROUND) {
+                return false;
+            }
+        }
+    }
+
+    return true;
 }
 
 // *************************************

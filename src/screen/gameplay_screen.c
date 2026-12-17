@@ -89,7 +89,7 @@ static void gameplay_screen_update(void *ptr) {
     }
 
     GameplayScreen *game_screen = ptr;
-    player_update(game_screen->player);
+    player_update(game_screen->player, game_screen->map);
     canvas_update(game_screen->canvas, game_screen->map, &game_screen->player->camera);
 }
 

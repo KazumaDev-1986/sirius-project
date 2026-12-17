@@ -22,4 +22,6 @@
 #define SIRIUS_TILE_SIZE 64
 #define SIRIUS_WALL_TEXTURES_PATH "data/textures/walls.png"
 
+#define SIRIUS_PLAYER_COLLISION_RADIUS 0.2f
+
 #endif // SIRIUS_CONFIG_H

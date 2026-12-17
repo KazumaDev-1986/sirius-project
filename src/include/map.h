@@ -26,6 +26,7 @@ extern "C" {
 #endif
 Result map_create(const char *filename);
 void map_destroy(Map **map_ptr);
+bool map_is_walkable(const Map *const map, Vector2 position);
 
 #if defined(__cplusplus)
 }

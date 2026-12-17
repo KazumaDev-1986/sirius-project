@@ -1,4 +1,5 @@
 #include "include/input_handler.h"
+#include "include/map.h"
 #include "include/player.h"
 #include "include/raycast_camera.h"
 #include "include/rl/raylib.h"
@@ -7,8 +8,9 @@
 // *************************************
 // Static functions declarated.
 // *************************************
-static void player_action_trigger(Player *const player);
-static void player_rotate(RaycastCamera *const camera, float angle);
+static void player_action_trigger(Player *const player, const Map *const map);
+static void player_rotate(Player *const player, float angle);
+static void player_move(Player *const player, const Map *const map, float delta);
 
 // *************************************
 // Public functions implemented.
@@ -48,42 +50,45 @@ void player_destroy(Player **player_ptr) {
 #endif
 }
 
-void player_update(Player *const player) {
-    player_action_trigger(player);
+void player_update(Player *const player, const Map *const map) {
+    player_action_trigger(player, map);
 }
 
 // *************************************
 // Static functions implemented.
 // *************************************
-static void player_action_trigger(Player *const player) {
+static void player_action_trigger(Player *const player, const Map *const map) {
     float velocity = 0.06f;
 
     if (input_handler_is_down(ACTION_TYPE_UP)) {
-        player->camera.position.x += player->camera.direction.x * velocity;
-        player->camera.position.y += player->camera.direction.y * velocity;
+        player_move(player, map, velocity);
 
     } else if (input_handler_is_down(ACTION_TYPE_DOWN)) {
-        player->camera.position.x -= player->camera.direction.x * velocity;
-        player->camera.position.y -= player->camera.direction.y * velocity;
+        player_move(player, map, -velocity);
     }
 
     if (input_handler_is_down(ACTION_TYPE_LEFT)) {
-        player_rotate(&player->camera, -2.0f * DEG2RAD);
+        player_rotate(player, -2.0f * DEG2RAD);
     } else if (input_handler_is_down(ACTION_TYPE_RIGHT)) {
-        player_rotate(&player->camera, 2.0f * DEG2RAD);
+        player_rotate(player, 2.0f * DEG2RAD);
     }
 }
 
-static void player_rotate(RaycastCamera *const camera, float angle) {
-    Vector2 plane = camera->plane;
-    Vector2 direction = camera->direction;
+static void player_rotate(Player *const player, float angle_value) {
+    static float angle = 0.0f;
+    angle += angle_value;
 
-    float cos_angle = cosf(angle);
-    float sin_angle = sinf(angle);
+    player->camera.direction = (Vector2){cosf(angle), sinf(angle)};
+    player->camera.plane = (Vector2){-sinf(angle) * 0.66f, cosf(angle) * 0.66f};
+}
 
-    camera->direction.x = direction.x * cos_angle - direction.y * sin_angle;
-    camera->direction.y = direction.x * sin_angle + direction.y * cos_angle;
+static void player_move(Player *const player, const Map *const map, float delta) {
+    Vector2 position = player->camera.position;
 
-    camera->plane.x = plane.x * cos_angle - plane.y * sin_angle;
-    camera->plane.y = plane.x * sin_angle + plane.y * cos_angle;
+    position.x += player->camera.direction.x * delta;
+    position.y += player->camera.direction.y * delta;
+
+    if (map_is_walkable(map, position)) {
+        player->camera.position = position;
+    }
 }
