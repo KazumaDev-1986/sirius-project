@@ -130,6 +130,7 @@ static void render_texture_draw(const VirtualWindow *const virtual_window) {
     BeginTextureMode(virtual_window->render_texture);
 
     screen_draw(&virtual_window->current_screen);
+    // DrawFPS(0, 0);
 
     EndTextureMode();
 }

@@ -10,7 +10,7 @@ static ResourceManager *manager = nullptr;
 // *************************************
 // Static functions declarated.
 // *************************************
-static bool load_wall_texture(ResourceManager *const resource_manager);
+static bool load_texture(const char *file_name, TextureAtlasType type);
 
 // *************************************
 // Public functions implemented.
@@ -29,12 +29,22 @@ bool resource_manager_init(void) {
     }
     *manager = (ResourceManager){};
 
-    if (!load_wall_texture(manager)) {
-        TraceLog(LOG_ERROR, "[ResourceManager] Error to load ResourceManager.");
-        MemFree(manager);
-        manager = nullptr;
+    if (!load_texture(SIRIUS_WALL_TEXTURES_PATH, TEXTURE_ATLAS_TYPE_WALL)) {
+        resource_manager_deinit();
         return initialized;
     }
+
+    // if (!load_texture(SIRIUS_FLOOR_TEXTURES_PATH, TEXTURE_ATLAS_TYPE_FLOOR)) {
+    //     MemFree(manager);
+    //     manager = nullptr;
+    //     return initialized;
+    // }
+
+    // if (!load_texture(SIRIUS_CEILING_TEXTURES_PATH, TEXTURE_ATLAS_TYPE_CEILING)) {
+    //     MemFree(manager);
+    //     manager = nullptr;
+    //     return initialized;
+    // }
 
     initialized = true;
 
@@ -50,15 +60,29 @@ void resource_manager_deinit(void) {
         return;
     }
 
-    if (manager->walls.atlas.id != 0 && manager->walls.atlas.width != 0) {
-        for (unsigned int i = 0; i < manager->walls.count; ++i) {
-            if (manager->walls.pixels[i]) {
-                UnloadImageColors(manager->walls.pixels[i]);
-                manager->walls.pixels[i] = nullptr;
-            }
-        }
+    TextureAtlas *texture_atlas_list[TEXTURE_ATLAS_TYPE_COUNT] = {
+        &manager->walls,
+        &manager->floors,
+        &manager->ceilings,
+    };
 
-        UnloadTexture(manager->walls.atlas);
+    for (unsigned int i = 0; i < TEXTURE_ATLAS_TYPE_COUNT; ++i) {
+        TextureAtlas *texture_atlas = texture_atlas_list[i];
+        if (texture_atlas->atlas.id != 0 && texture_atlas->atlas.width != 0) {
+            for (unsigned int i = 0; i < texture_atlas->count; ++i) {
+                if (texture_atlas->pixels[i]) {
+                    UnloadImageColors(texture_atlas->pixels[i]);
+                    texture_atlas->pixels[i] = nullptr;
+                }
+            }
+
+            UnloadTexture(texture_atlas->atlas);
+
+            MemFree(texture_atlas->recs);
+            MemFree(texture_atlas->pixels);
+            texture_atlas->recs = nullptr;
+            texture_atlas->pixels = nullptr;
+        }
     }
 
     MemFree(manager);
@@ -91,45 +115,79 @@ const Color *resource_manager_wall_pixels(WallTextureType type) {
 // *************************************
 // Static functions implemented.
 // *************************************
-static bool load_wall_texture(ResourceManager *const manager) {
+static bool load_texture(const char *file_name, TextureAtlasType type) {
     bool loaded = false;
-
-    if (!FileExists(SIRIUS_WALL_TEXTURES_PATH)) {
-        TraceLog(LOG_ERROR, "[ResourceManager] Error to load WallTexture %s.",
-                 SIRIUS_WALL_TEXTURES_PATH);
+    if (!FileExists(file_name)) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to load TextureAtlas %s.", file_name);
         return loaded;
     }
 
-    manager->walls.atlas = LoadTexture(SIRIUS_WALL_TEXTURES_PATH);
-    WallTexture *const walls = &manager->walls;
+    unsigned int max_limit_size = 0;
+    TextureAtlas *texture_atlas = nullptr;
+    switch (type) {
+        case TEXTURE_ATLAS_TYPE_WALL:
+            texture_atlas = &manager->walls;
+            max_limit_size = WALL_TEXTURE_TYPE_COUNT;
+            break;
+        case TEXTURE_ATLAS_TYPE_FLOOR:
+            texture_atlas = &manager->floors;
+            max_limit_size = FLOOR_TEXTURE_TYPE_COUNT;
+            break;
+        case TEXTURE_ATLAS_TYPE_CEILING:
+            texture_atlas = &manager->ceilings;
+            max_limit_size = CEILING_TEXTURE_TYPE_COUNT;
+            break;
+        default:
+            break;
+    }
 
-    if (walls->atlas.id == 0 || walls->atlas.width == 0) {
-        TraceLog(LOG_ERROR, "[ResourceManager] Error to load WallTexture atlas.");
+    if (!texture_atlas) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to select TextureAtlas by type %d.", type);
         return loaded;
     }
 
-    int segments_x = walls->atlas.width / SIRIUS_TILE_SIZE;
-    int segments_y = walls->atlas.height / SIRIUS_TILE_SIZE;
+    texture_atlas->type = type;
+    texture_atlas->atlas = LoadTexture(file_name);
+    if (texture_atlas->atlas.id == 0 || texture_atlas->atlas.width == 0) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to load TextureAtlas atlas %s.", file_name);
+        return loaded;
+    }
 
-    for (int y = 0; y < segments_y && walls->count < WALL_TEXTURE_TYPE_COUNT; ++y) {
-        for (int x = 0; x < segments_x && walls->count < WALL_TEXTURE_TYPE_COUNT; ++x) {
+    int segments_x = texture_atlas->atlas.width / SIRIUS_TILE_SIZE;
+    int segments_y = texture_atlas->atlas.height / SIRIUS_TILE_SIZE;
+
+    texture_atlas->recs = MemAlloc(sizeof(*texture_atlas->recs) * max_limit_size);
+    texture_atlas->pixels = MemAlloc(sizeof(*texture_atlas->pixels) * max_limit_size);
+    if (!texture_atlas->recs || !texture_atlas->pixels) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to allocate TextureAtlas tiles.");
+        UnloadTexture(texture_atlas->atlas);
+        MemFree(texture_atlas->recs);
+        MemFree(texture_atlas->pixels);
+        texture_atlas->recs = nullptr;
+        texture_atlas->pixels = nullptr;
+        texture_atlas->atlas = (Texture){0};
+        return loaded;
+    }
+
+    for (int y = 0; y < segments_y && texture_atlas->count < max_limit_size; ++y) {
+        for (int x = 0; x < segments_x && texture_atlas->count < max_limit_size; ++x) {
             Rectangle rec = {x * SIRIUS_TILE_SIZE, y * SIRIUS_TILE_SIZE, SIRIUS_TILE_SIZE,
                              SIRIUS_TILE_SIZE};
 
-            walls->items[y * segments_x + x] = rec;
-            ++walls->count;
+            texture_atlas->recs[y * segments_x + x] = rec;
+            ++texture_atlas->count;
         }
     }
 
-    Image atlas_image = LoadImageFromTexture(walls->atlas);
-    for (unsigned int i = 0; i < walls->count; ++i) {
-        Image tile = ImageFromImage(atlas_image, walls->items[i]);
-        walls->pixels[i] = LoadImageColors(tile);
+    Image atlas_image = LoadImageFromTexture(texture_atlas->atlas);
+    for (unsigned int i = 0; i < texture_atlas->count; ++i) {
+        Image tile = ImageFromImage(atlas_image, texture_atlas->recs[i]);
+        texture_atlas->pixels[i] = LoadImageColors(tile);
         UnloadImage(tile);
     }
 
     UnloadImage(atlas_image);
-
     loaded = true;
+
     return loaded;
 }

@@ -9,16 +9,36 @@ typedef enum {
     WALL_TEXTURE_TYPE_COUNT,
 } WallTextureType;
 
+typedef enum {
+    FLOOR_TEXTURE_TYPE_FLOOR = 0,
+    FLOOR_TEXTURE_TYPE_COUNT,
+} FloorTextureType;
+
+typedef enum {
+    CEILING_TEXTURE_TYPE_CEILING = 0,
+    CEILING_TEXTURE_TYPE_COUNT,
+} CeilingTextureType;
+
+typedef enum {
+    TEXTURE_ATLAS_TYPE_WALL = 0,
+    TEXTURE_ATLAS_TYPE_FLOOR,
+    TEXTURE_ATLAS_TYPE_CEILING,
+    TEXTURE_ATLAS_TYPE_COUNT,
+} TextureAtlasType;
+
 typedef struct {
     Texture atlas;
-    Rectangle items[WALL_TEXTURE_TYPE_COUNT];
-    Color *pixels[WALL_TEXTURE_TYPE_COUNT];
+    Rectangle *recs;
+    Color **pixels;
     unsigned int count;
-
-} WallTexture;
+    TextureAtlasType type;
+    
+} TextureAtlas;
 
 typedef struct {
-    WallTexture walls;
+    TextureAtlas walls;
+    TextureAtlas floors;
+    TextureAtlas ceilings;
 
 } ResourceManager;
 
