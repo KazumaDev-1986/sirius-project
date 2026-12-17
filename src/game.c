@@ -1,6 +1,7 @@
 #include "include/config.h"
 #include "include/game.h"
 #include "include/input_handler.h"
+#include "include/resource_manager.h"
 #include "include/rl/raylib.h"
 #include "include/virtual_window.h"
 
@@ -26,12 +27,18 @@ Result game_create(void) {
 
         return result;
     }
-
     *game = (Game){};
+
+    if (!resource_manager_init()) {
+        TraceLog(LOG_ERROR, "[Game] Error to create ResourceManager.");
+        game_destroy(&game);
+        return result;
+    }
 
     Result virtual_window_result = virtual_window_create();
     if (!virtual_window_result.ok) {
         TraceLog(LOG_ERROR, "[Game] Error to create (virtual window failed).");
+        resource_manager_deinit();
         game_destroy(&game);
         return result;
     }
@@ -81,6 +88,7 @@ void game_destroy(Game **game_ptr) {
     }
 
     virtual_window_destroy(&(*game_ptr)->virtual_window);
+    resource_manager_deinit();
 
     MemFree(*game_ptr);
     *game_ptr = nullptr;
