@@ -1,5 +1,6 @@
 #include "include/config.h"
 #include "include/game.h"
+#include "include/game_object.h"
 #include "include/input_handler.h"
 #include "include/resource_manager.h"
 #include "include/rl/raylib.h"
@@ -34,6 +35,8 @@ Result game_create(void) {
         game_destroy(&game);
         return result;
     }
+
+    game_object_subscriptions_builder();
 
     Result virtual_window_result = virtual_window_create();
     if (!virtual_window_result.ok) {
@@ -88,6 +91,7 @@ void game_destroy(Game **game_ptr) {
     }
 
     virtual_window_destroy(&(*game_ptr)->virtual_window);
+    game_object_destroy();
     resource_manager_deinit();
 
     MemFree(*game_ptr);

@@ -1,3 +1,4 @@
+#include "include/config.h"
 #include "include/event_handler.h"
 #include "include/rl/raylib.h"
 
@@ -54,6 +55,18 @@ void event_handler_emit(EventType type, const void *data) {
     for (unsigned int i = 0; i < channel.count; ++i) {
         channel.callback[i](data);
     }
+}
+
+void event_handler_clean_by_type(EventType type) {
+    if (!is_valid_event_type(type)) {
+        TraceLog(LOG_ERROR, "[EventHandler] Error to clean: invalid event type %d.", (int)type);
+        return;
+    }
+
+    for (unsigned int i = 0; i < SIRIUS_MAX_SUBSCRIBER; ++i) {
+        channels[type].callback[i] = nullptr;
+    }
+    channels[type].count = 0;
 }
 
 // *************************************

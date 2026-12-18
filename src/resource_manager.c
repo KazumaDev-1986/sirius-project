@@ -44,6 +44,11 @@ bool resource_manager_init(void) {
         return initialized;
     }
 
+    if (!load_texture(SIRIUS_PROP_TEXTURES_PATH, TEXTURE_ATLAS_TYPE_PROP)) {
+        resource_manager_deinit();
+        return initialized;
+    }
+
     initialized = true;
 
 #if defined(SIRIUS_DEBUG)
@@ -62,6 +67,7 @@ void resource_manager_deinit(void) {
         &manager->walls,
         &manager->floors,
         &manager->ceilings,
+        &manager->props,
     };
 
     for (unsigned int i = 0; i < TEXTURE_ATLAS_TYPE_COUNT; ++i) {
@@ -140,6 +146,21 @@ const Color *resource_manager_ceiling_pixels(CeilingTextureType type) {
     return manager->ceilings.pixels[type];
 }
 
+const Color *resource_manager_prop_pixels(PropTextureType type) {
+    if (!manager) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to get prop pixels: not initialized.");
+        return nullptr;
+    }
+
+    if (type < 0 || type >= PROP_TEXTURE_TYPE_COUNT) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to get prop pixels: invalid type %d.",
+                 (int)type);
+        return nullptr;
+    }
+
+    return manager->props.pixels[type];
+}
+
 // *************************************
 // Static functions implemented.
 // *************************************
@@ -164,6 +185,10 @@ static bool load_texture(const char *file_name, TextureAtlasType type) {
         case TEXTURE_ATLAS_TYPE_CEILING:
             texture_atlas = &manager->ceilings;
             max_limit_size = CEILING_TEXTURE_TYPE_COUNT;
+            break;
+        case TEXTURE_ATLAS_TYPE_PROP:
+            texture_atlas = &manager->props;
+            max_limit_size = PROP_TEXTURE_TYPE_COUNT;
             break;
         default:
             break;

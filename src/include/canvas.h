@@ -10,6 +10,7 @@
 typedef struct {
     Color buffer_color[SIRIUS_VIRTUAL_WINDOW_AREA];
     Texture texture;
+    float zbuffer[SIRIUS_VIRTUAL_WINDOW_WIDTH];
 
 } Canvas;
 
@@ -18,6 +19,7 @@ typedef struct {
     int top;
     int start;
     int end;
+
 } WallSlice;
 
 #if defined(__cplusplus)

@@ -10,7 +10,7 @@ typedef enum {
     MAP_CELL_TYPE_BRICK = '%',
     MAP_CELL_TYPE_GROUND = '.',
     MAP_CELL_TYPE_PLAYER_SPAWN = 'P',
-
+    MAP_CELL_TYPE_PROP_BARREL = 'B',
 } MapCellType;
 
 typedef struct {

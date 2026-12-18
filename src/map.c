@@ -1,9 +1,12 @@
 #include "include/config.h"
+#include "include/event_handler.h"
+#include "include/game_object.h"
 #include "include/map.h"
 #include "include/rl/raylib.h"
 #include <math.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define SIRIUS_MAX_LINE_SIZE 256
@@ -134,7 +137,15 @@ static bool load_map(Map *const map, const char *file_name) {
 
         for (size_t j = 0; j < map->width; ++j) {
             MapCellType tile = (MapCellType)line[j];
-            if (tile == MAP_CELL_TYPE_PLAYER_SPAWN) {
+
+            if (tile == MAP_CELL_TYPE_PROP_BARREL) {
+                GameObjectData data = {};
+                data.type = GAME_OBJECT_TYPE_BARREL;
+                data.position = (Vector2){(float)j + 0.5f, (float)map->height + 0.5f};
+                event_handler_emit(EVENT_TYPE_GAME_OBJECT_CREATE, &data);
+                tile = MAP_CELL_TYPE_GROUND;
+
+            } else if (tile == MAP_CELL_TYPE_PLAYER_SPAWN) {
                 has_player_spawn = true;
                 map->player_spawn = (Vector2){j, map->height};
                 tile = MAP_CELL_TYPE_GROUND;

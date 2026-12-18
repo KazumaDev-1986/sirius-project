@@ -1,5 +1,6 @@
 #include "include/canvas.h"
 #include "include/config.h"
+#include "include/game_object.h"
 #include "include/map.h"
 #include "include/raycast_camera.h"
 #include "include/raycaster.h"
@@ -32,6 +33,14 @@ static Color scanline_pixel_sample(const RaycastCamera *const camera, int x, flo
 static void fog_paint(Canvas *const canvas);
 static void ceilings_paint(Canvas *const canvas, const RaycastCamera *const camera);
 static void floors_paint(Canvas *const canvas, const RaycastCamera *const camera);
+static void sprites_paint(Canvas *const canvas, const RaycastCamera *const camera);
+static void sprites_transform(const RaycastCamera *const camera,
+                              const GameObjectList *const object_list, float *const plane_x,
+                              float *const depth);
+static void sprites_sort_by_depth(const float *const depth, unsigned int *const order,
+                                  unsigned int count);
+static void sprite_paint(Canvas *const canvas, const GameObject *const object, float plane_x,
+                         float depth);
 
 // *************************************
 // Public functions implemented.
@@ -43,6 +52,8 @@ Result canvas_create(int width, int height, Color background) {
         TraceLog(LOG_ERROR, "[Canvas] Error to create Canvas.");
         return result;
     }
+
+    *canvas = (Canvas){};
 
     Image image = GenImageColor(width, height, background);
     canvas->texture = LoadTextureFromImage(image);
@@ -68,6 +79,7 @@ void canvas_update(Canvas *const canvas, const Map *const map, const RaycastCame
     ceilings_paint(canvas, camera);
     floors_paint(canvas, camera);
     buffer_color_update(canvas, map, camera);
+    sprites_paint(canvas, camera);
 }
 
 void canvas_draw(const Canvas *const canvas) {
@@ -97,7 +109,7 @@ static void buffer_color_update(Canvas *const canvas, const Map *const map,
     for (unsigned int x = 0; x < SIRIUS_VIRTUAL_WINDOW_WIDTH; ++x) {
         Vector2 ray_direction = ray_direction_for_column(camera, x);
         RayHit ray = cast_ray(map, camera->position, ray_direction);
-        // TODO: Save zbuffer[x]
+        canvas->zbuffer[x] = ray.distance;
 
         WallSlice slice = wall_slice_project(&ray);
         int tex_x = wall_texture_x(camera, &ray, ray_direction);
@@ -162,6 +174,11 @@ static int wall_texture_x(const RaycastCamera *const camera, const RayHit *const
 }
 
 static WallTextureType wall_texture_type(const Map *const map, const RayHit *const ray) {
+    bool is_outside_map = (ray->hit_cell_x >= map->width) || (ray->hit_cell_y >= map->height);
+    if (is_outside_map) {
+        return WALL_TEXTURE_TYPE_WALL;
+    }
+
     MapCellType cell = map->cells[ray->hit_cell_y * map->width + ray->hit_cell_x];
     return (cell == MAP_CELL_TYPE_WALL) ? WALL_TEXTURE_TYPE_WALL : WALL_TEXTURE_TYPE_BRICK;
 }
@@ -208,10 +225,10 @@ static Color scanline_pixel_sample(const RaycastCamera *const camera, int x, flo
     float r1x = camera->direction.x + camera->plane.x;
     float r1y = camera->direction.y + camera->plane.y;
 
-    float world_x =
-        camera->position.x + dist * (r0x + (r1x - r0x) * (float)x / (float)SIRIUS_VIRTUAL_WINDOW_WIDTH);
-    float world_y =
-        camera->position.y + dist * (r0y + (r1y - r0y) * (float)x / (float)SIRIUS_VIRTUAL_WINDOW_WIDTH);
+    float world_x = camera->position.x +
+                    dist * (r0x + (r1x - r0x) * (float)x / (float)SIRIUS_VIRTUAL_WINDOW_WIDTH);
+    float world_y = camera->position.y +
+                    dist * (r0y + (r1y - r0y) * (float)x / (float)SIRIUS_VIRTUAL_WINDOW_WIDTH);
 
     float frac_x = world_x - floorf(world_x);
     float frac_y = world_y - floorf(world_y);
@@ -250,5 +267,133 @@ static void floors_paint(Canvas *const canvas, const RaycastCamera *const camera
         float dist = ((0.5f * (float)SIRIUS_VIRTUAL_WINDOW_HEIGHT) /
                       (float)(y - (int)SIRIUS_HORIZON_SCREEN));
         scanline_paint(canvas, camera, y, dist, floor_pixels);
+    }
+}
+
+static void sprites_paint(Canvas *const canvas, const RaycastCamera *const camera) {
+    const GameObjectList *const object_list = game_object_get();
+    if (!object_list) {
+        return;
+    }
+
+    float plane_x[SIRIUS_MAX_GAME_OBJECT_NUMBER] = {};
+    float depth[SIRIUS_MAX_GAME_OBJECT_NUMBER] = {};
+    unsigned int order[SIRIUS_MAX_GAME_OBJECT_NUMBER] = {};
+
+    sprites_transform(camera, object_list, plane_x, depth);
+    sprites_sort_by_depth(depth, order, object_list->count);
+
+    for (unsigned int i = 0; i < object_list->count; ++i) {
+        unsigned int index = order[i];
+        sprite_paint(canvas, &object_list->objects[index], plane_x[index], depth[index]);
+    }
+}
+
+static void sprites_transform(const RaycastCamera *const camera,
+                              const GameObjectList *const object_list, float *const plane_x,
+                              float *const depth) {
+    float inv_det =
+        1.0f / (camera->plane.x * camera->direction.y - camera->direction.x * camera->plane.y);
+
+    for (unsigned int i = 0; i < object_list->count; ++i) {
+        float relative_x = object_list->objects[i].position.x - camera->position.x;
+        float relative_y = object_list->objects[i].position.y - camera->position.y;
+
+        plane_x[i] =
+            inv_det * (camera->direction.y * relative_x - camera->direction.x * relative_y);
+        depth[i] = inv_det * (-camera->plane.y * relative_x + camera->plane.x * relative_y);
+    }
+}
+
+static void sprites_sort_by_depth(const float *const depth, unsigned int *const order,
+                                  unsigned int count) {
+    for (unsigned int i = 0; i < count; ++i) {
+        order[i] = i;
+    }
+
+    for (unsigned int i = 1; i < count; ++i) {
+        unsigned int index = order[i];
+        unsigned int j = i;
+        while (j > 0 && depth[order[j - 1]] < depth[index]) {
+            order[j] = order[j - 1];
+            --j;
+        }
+        order[j] = index;
+    }
+}
+
+static void sprite_paint(Canvas *const canvas, const GameObject *const object, float plane_x,
+                         float depth) {
+    if (depth <= 0.0f) {
+        return;
+    }
+
+    const Sprite *const sprite = &object->sprite;
+    if (!sprite->texture_atlas || !sprite->pixels_index ||
+        sprite->pixels_index_active >= sprite->pixels_index_count) {
+        return;
+    }
+
+    unsigned int atlas_index = (unsigned int)sprite->pixels_index[sprite->pixels_index_active];
+    if (atlas_index >= sprite->texture_atlas->count) {
+        return;
+    }
+
+    const Color *const pixels = sprite->texture_atlas->pixels[atlas_index];
+    if (!pixels) {
+        return;
+    }
+
+    float screen_x = ((float)SIRIUS_VIRTUAL_WINDOW_WIDTH * 0.5f) * (1.0f + plane_x / depth);
+    float width_px = (float)SIRIUS_VIRTUAL_WINDOW_HEIGHT / depth;
+    int x_start = (int)(screen_x - width_px * 0.5f);
+    int x_end = (int)(screen_x + width_px * 0.5f);
+    int y_bottom =
+        (int)((int)SIRIUS_HORIZON_SCREEN + 0.5f * (float)SIRIUS_VIRTUAL_WINDOW_HEIGHT / depth);
+    int y_top = (int)((int)SIRIUS_HORIZON_SCREEN -
+                      (sprite->height_world - 0.5f) * (float)SIRIUS_VIRTUAL_WINDOW_HEIGHT / depth);
+    if (y_bottom <= y_top) {
+        return;
+    }
+
+    if (x_start < 0) {
+        x_start = 0;
+    }
+    if (x_end > SIRIUS_VIRTUAL_WINDOW_WIDTH - 1) {
+        x_end = SIRIUS_VIRTUAL_WINDOW_WIDTH - 1;
+    }
+
+    for (int x = x_start; x <= x_end; ++x) {
+        if (depth >= canvas->zbuffer[x]) {
+            continue; /* un muro lo tapa */
+        }
+
+        int tex_x =
+            (int)(((float)x - (screen_x - width_px * 0.5f)) / width_px * (float)SIRIUS_TILE_SIZE);
+        if (tex_x < 0) {
+            tex_x = 0;
+        }
+        if (tex_x > SIRIUS_TILE_SIZE - 1) {
+            tex_x = SIRIUS_TILE_SIZE - 1;
+        }
+
+        for (int y = y_top; y <= y_bottom; ++y) {
+            if (y < 0 || y >= SIRIUS_VIRTUAL_WINDOW_HEIGHT) {
+                continue;
+            }
+
+            int tex_y =
+                (int)((float)(y - y_top) * (float)SIRIUS_TILE_SIZE / (float)(y_bottom - y_top + 1));
+            if (tex_y > SIRIUS_TILE_SIZE - 1) {
+                tex_y = SIRIUS_TILE_SIZE - 1;
+            }
+
+            Color color = pixels[tex_y * SIRIUS_TILE_SIZE + tex_x];
+            if (color.a == 0) {
+                continue;
+            }
+
+            canvas->buffer_color[y * SIRIUS_VIRTUAL_WINDOW_WIDTH + x] = color;
+        }
     }
 }

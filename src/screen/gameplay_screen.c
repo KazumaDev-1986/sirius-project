@@ -1,5 +1,6 @@
 #include "include/canvas.h"
 #include "include/config.h"
+#include "include/game_object.h"
 #include "include/map.h"
 #include "include/player.h"
 #include "include/rl/raylib.h"
@@ -58,6 +59,13 @@ static Result gameplay_screen_create(void) {
 
     Result result_map = map_create("data/maps/level_00.map");
     if (!result_map.ok) {
+        canvas_destroy((Canvas **)&(result_canvas.data));
+        MemFree(gameplay_screen);
+        return result;
+    }
+
+    if (game_object_get_has_loaded_error()) {
+        map_destroy((Map **)&result_map.data);
         canvas_destroy((Canvas **)&(result_canvas.data));
         MemFree(gameplay_screen);
         return result;
