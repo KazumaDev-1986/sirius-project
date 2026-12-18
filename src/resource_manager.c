@@ -34,17 +34,15 @@ bool resource_manager_init(void) {
         return initialized;
     }
 
-    // if (!load_texture(SIRIUS_FLOOR_TEXTURES_PATH, TEXTURE_ATLAS_TYPE_FLOOR)) {
-    //     MemFree(manager);
-    //     manager = nullptr;
-    //     return initialized;
-    // }
+    if (!load_texture(SIRIUS_FLOOR_TEXTURES_PATH, TEXTURE_ATLAS_TYPE_FLOOR)) {
+        resource_manager_deinit();
+        return initialized;
+    }
 
-    // if (!load_texture(SIRIUS_CEILING_TEXTURES_PATH, TEXTURE_ATLAS_TYPE_CEILING)) {
-    //     MemFree(manager);
-    //     manager = nullptr;
-    //     return initialized;
-    // }
+    if (!load_texture(SIRIUS_CEILING_TEXTURES_PATH, TEXTURE_ATLAS_TYPE_CEILING)) {
+        resource_manager_deinit();
+        return initialized;
+    }
 
     initialized = true;
 
@@ -110,6 +108,36 @@ const Color *resource_manager_wall_pixels(WallTextureType type) {
     }
 
     return manager->walls.pixels[type];
+}
+
+const Color *resource_manager_floor_pixels(FloorTextureType type) {
+    if (!manager) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to get wall pixels: not initialized.");
+        return nullptr;
+    }
+
+    if (type < 0 || type >= FLOOR_TEXTURE_TYPE_COUNT) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to get wall pixels: invalid type %d.",
+                 (int)type);
+        return nullptr;
+    }
+
+    return manager->floors.pixels[type];
+}
+
+const Color *resource_manager_ceiling_pixels(CeilingTextureType type) {
+    if (!manager) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to get wall pixels: not initialized.");
+        return nullptr;
+    }
+
+    if (type < 0 || type >= CEILING_TEXTURE_TYPE_COUNT) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to get wall pixels: invalid type %d.",
+                 (int)type);
+        return nullptr;
+    }
+
+    return manager->ceilings.pixels[type];
 }
 
 // *************************************

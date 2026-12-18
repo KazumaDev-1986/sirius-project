@@ -50,6 +50,8 @@ bool resource_manager_init(void);
 void resource_manager_deinit(void);
 const ResourceManager *resource_manager_get(void);
 const Color *resource_manager_wall_pixels(WallTextureType type);
+const Color *resource_manager_floor_pixels(FloorTextureType type);
+const Color *resource_manager_ceiling_pixels(CeilingTextureType type);
 
 #if defined(__cplusplus)
 }
