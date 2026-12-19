@@ -13,6 +13,7 @@
 // Static Data declarated.
 // *************************************
 static const MapCellType player_spawn_marker = '@';
+static const MapCellType door_jamb_marker = 'c';
 
 static const MapCellType floor_markers[SIRIUS_FLOOR_TEXTURE_COUNT] = {
     '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
@@ -214,6 +215,10 @@ int map_wall_tile(MapCellType cell) {
 
 int map_door_tile(MapCellType cell) {
     return map_marker_tile(door_markers, SIRIUS_DOOR_TEXTURE_COUNT, cell);
+}
+
+int map_door_jamb_tile(void) {
+    return map_wall_tile(door_jamb_marker);
 }
 
 // *************************************

@@ -34,7 +34,13 @@ RayHit cast_ray(const Map *const map, Vector2 position, Vector2 direction, bool 
     float dist_x = offset_x * progress_x;
     float dist_y = offset_y * progress_y;
 
+    unsigned int prev_x = cell_x;
+    unsigned int prev_y = cell_y;
+
     for (;;) {
+        prev_x = cell_x;
+        prev_y = cell_y;
+
         if (dist_x < dist_y) {
             cell_x += step_x;
             dist_x += progress_x;
@@ -97,6 +103,7 @@ RayHit cast_ray(const Map *const map, Vector2 position, Vector2 direction, bool 
             continue;
         }
 
+        ray.hit_jamb = map_cell_is_door(map->cells[prev_y * map->width + prev_x]);
         break;
     }
 

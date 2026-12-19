@@ -44,6 +44,7 @@ bool map_cell_is_door(MapCellType cell);
 int map_floor_tile(MapCellType cell);
 int map_wall_tile(MapCellType cell);
 int map_door_tile(MapCellType cell);
+int map_door_jamb_tile(void);
 
 #if defined(__cplusplus)
 }

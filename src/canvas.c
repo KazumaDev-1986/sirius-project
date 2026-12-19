@@ -205,6 +205,8 @@ static void walls_paint(Canvas *const canvas, const Map *const map,
         return;
     }
 
+    const int jamb_tile = map_door_jamb_tile();
+
     for (unsigned int x = 0; x < SIRIUS_VIRTUAL_WINDOW_WIDTH; ++x) {
         Vector2 ray_direction = ray_direction_for_column(camera, x);
         RayHit ray = cast_ray(map, camera->position, ray_direction, false);
@@ -225,6 +227,13 @@ static void walls_paint(Canvas *const canvas, const Map *const map,
         } else {
             MapCellType cell = map->cells[ray.hit_cell_y * map->width + ray.hit_cell_x];
             tile_pixels = resource_manager_atlas_pixels(&manager->walls, map_wall_tile(cell));
+        }
+
+        if (ray.hit_jamb) {
+            const Color *jamb_pixels = resource_manager_atlas_pixels(&manager->walls, jamb_tile);
+            if (jamb_pixels) {
+                tile_pixels = jamb_pixels;
+            }
         }
 
         if (!tile_pixels) {

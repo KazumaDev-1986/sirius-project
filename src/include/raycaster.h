@@ -11,6 +11,7 @@ typedef struct {
     unsigned int hit_cell_y;
     bool hit_horizontal;
     bool hit_door;
+    bool hit_jamb;
 
 } RayHit;
 
