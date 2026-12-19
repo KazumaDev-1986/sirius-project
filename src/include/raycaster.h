@@ -10,13 +10,14 @@ typedef struct {
     unsigned int hit_cell_x;
     unsigned int hit_cell_y;
     bool hit_horizontal;
+    bool hit_door;
 
 } RayHit;
 
 #if defined(__cplusplus)
 extern "C" {
 #endif
-RayHit cast_ray(const Map *const map, Vector2 position, Vector2 direction);
+RayHit cast_ray(const Map *const map, Vector2 position, Vector2 direction, bool solid_doors);
 
 #if defined(__cplusplus)
 }

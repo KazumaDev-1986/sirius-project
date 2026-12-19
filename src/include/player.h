@@ -16,7 +16,7 @@ extern "C" {
 
 Result player_create(Vector2 position, Vector2 direction);
 void player_destroy(Player **player_ptr);
-void player_update(Player *const player, const Map *const map);
+void player_update(Player *const player, Map *const map);
 
 #if defined(__cplusplus)
 }

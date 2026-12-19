@@ -11,6 +11,7 @@ static InputAction input_actions[ACTION_TYPE_COUNT] = {
     [ACTION_TYPE_DOWN] = {.key = KEY_S, .button = GAMEPAD_BUTTON_LEFT_FACE_DOWN},
     [ACTION_TYPE_LEFT] = {.key = KEY_A, .button = GAMEPAD_BUTTON_LEFT_FACE_LEFT},
     [ACTION_TYPE_ENTER] = {.key = KEY_ENTER, .button = GAMEPAD_BUTTON_RIGHT_FACE_DOWN},
+    [ACTION_TYPE_OPEN] = {.key = KEY_E, .button = GAMEPAD_BUTTON_RIGHT_FACE_LEFT},
     [ACTION_TYPE_ESCAPE] = {.key = KEY_ESCAPE, .button = GAMEPAD_BUTTON_MIDDLE_RIGHT},
 };
 

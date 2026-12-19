@@ -20,12 +20,14 @@ static float eye_height = 0.5f;
 static void fog_paint(Canvas *const canvas);
 static float fog_factor(float distance);
 static Color fog_apply(Color color, float factor);
-static void ceilings_paint(Canvas *const canvas, const RaycastCamera *const camera);
-static void floors_paint(Canvas *const canvas, const RaycastCamera *const camera);
-static void scanline_paint(Canvas *const canvas, const RaycastCamera *const camera, int y,
-                           float dist, const Color *const pixels);
-static Color scanline_pixel_sample(const RaycastCamera *const camera, int x, float dist,
-                                   const Color *const pixels);
+static void ceilings_paint(Canvas *const canvas, const Map *const map,
+                           const RaycastCamera *const camera);
+static void floors_paint(Canvas *const canvas, const Map *const map,
+                         const RaycastCamera *const camera);
+static void scanline_paint(Canvas *const canvas, const Map *const map,
+                           const RaycastCamera *const camera, int y, float dist, bool is_ceiling);
+static Color scanline_pixel_sample(const Map *const map, const RaycastCamera *const camera, int x,
+                                   float dist, bool is_ceiling);
 
 static void walls_paint(Canvas *const canvas, const Map *const map,
                         const RaycastCamera *const camera);
@@ -33,7 +35,8 @@ static Vector2 ray_direction_for_column(const RaycastCamera *const camera, unsig
 static WallSlice wall_slice_project(const RayHit *const ray);
 static int wall_texture_x(const RaycastCamera *const camera, const RayHit *const ray,
                           Vector2 ray_direction);
-static WallTextureType wall_texture_type(const Map *const map, const RayHit *const ray);
+static int door_texture_x(const Map *const map, const RaycastCamera *const camera,
+                          const RayHit *const ray, Vector2 ray_direction);
 static void wall_column_paint(Canvas *const canvas, unsigned int x, const Color *const tile_pixels,
                               int tex_x, const WallSlice *const slice, const RayHit *const ray);
 
@@ -79,8 +82,8 @@ void canvas_update(Canvas *const canvas, const Map *const map, const RaycastCame
     eye_height = camera->eye_height;
 
     fog_paint(canvas);
-    ceilings_paint(canvas, camera);
-    floors_paint(canvas, camera);
+    ceilings_paint(canvas, map, camera);
+    floors_paint(canvas, map, camera);
     walls_paint(canvas, map, camera);
     sprites_paint(canvas, camera);
 }
@@ -125,34 +128,34 @@ static Color fog_apply(Color color, float factor) {
     return color;
 }
 
-static void ceilings_paint(Canvas *const canvas, const RaycastCamera *const camera) {
-    const Color *ceiling_pixels = resource_manager_ceiling_pixels(CEILING_TEXTURE_TYPE_CEILING);
+static void ceilings_paint(Canvas *const canvas, const Map *const map,
+                           const RaycastCamera *const camera) {
     for (int y = 0; y < horizon_px; ++y) {
         float dist =
             ((1.0f - eye_height) * (float)SIRIUS_VIRTUAL_WINDOW_HEIGHT) / (float)(horizon_px - y);
-        scanline_paint(canvas, camera, y, dist, ceiling_pixels);
+        scanline_paint(canvas, map, camera, y, dist, true);
     }
 }
 
-static void floors_paint(Canvas *const canvas, const RaycastCamera *const camera) {
-    const Color *floor_pixels = resource_manager_floor_pixels(FLOOR_TEXTURE_TYPE_FLOOR);
+static void floors_paint(Canvas *const canvas, const Map *const map,
+                         const RaycastCamera *const camera) {
     for (int y = (horizon_px + 1); y < SIRIUS_VIRTUAL_WINDOW_HEIGHT; ++y) {
         float dist = (eye_height * (float)SIRIUS_VIRTUAL_WINDOW_HEIGHT) / (float)(y - horizon_px);
-        scanline_paint(canvas, camera, y, dist, floor_pixels);
+        scanline_paint(canvas, map, camera, y, dist, false);
     }
 }
 
-static void scanline_paint(Canvas *const canvas, const RaycastCamera *const camera, int y,
-                           float dist, const Color *const pixels) {
+static void scanline_paint(Canvas *const canvas, const Map *const map,
+                           const RaycastCamera *const camera, int y, float dist, bool is_ceiling) {
     float fog = fog_factor(dist);
     for (int x = 0; x < SIRIUS_VIRTUAL_WINDOW_WIDTH; ++x) {
-        Color color = scanline_pixel_sample(camera, x, dist, pixels);
+        Color color = scanline_pixel_sample(map, camera, x, dist, is_ceiling);
         canvas->buffer_color[y * SIRIUS_VIRTUAL_WINDOW_WIDTH + x] = fog_apply(color, fog);
     }
 }
 
-static Color scanline_pixel_sample(const RaycastCamera *const camera, int x, float dist,
-                                   const Color *const pixels) {
+static Color scanline_pixel_sample(const Map *const map, const RaycastCamera *const camera, int x,
+                                   float dist, bool is_ceiling) {
     float plane_x = 2.0f * (float)x / SIRIUS_VIRTUAL_WINDOW_WIDTH - 1.0f;
     float world_x = camera->position.x + dist * (camera->direction.x + camera->plane.x * plane_x);
     float world_y = camera->position.y + dist * (camera->direction.y + camera->plane.y * plane_x);
@@ -170,21 +173,60 @@ static Color scanline_pixel_sample(const RaycastCamera *const camera, int x, flo
         tex_y = SIRIUS_TILE_SIZE - 1;
     }
 
+    int tile_x = (int)floorf(world_x);
+    int tile_y = (int)floorf(world_y);
+    int tile = -1;
+    if (tile_x >= 0 && tile_x < (int)map->width && tile_y >= 0 && tile_y < (int)map->height) {
+        MapCellType cell = map->cells[tile_y * map->width + tile_x];
+        tile = map_floor_tile(cell);
+    }
+
+    const ResourceManager *manager = resource_manager_get();
+    if (!manager) {
+        return BLACK;
+    }
+
+    const TextureAtlas *const atlas = is_ceiling ? &manager->ceilings : &manager->floors;
+    const Color *pixels = resource_manager_atlas_pixels(atlas, tile);
+    if (!pixels) {
+        pixels = resource_manager_atlas_pixels(atlas, 0);
+    }
+    if (!pixels) {
+        return BLACK;
+    }
+
     return pixels[tex_y * SIRIUS_TILE_SIZE + tex_x];
 }
 
 static void walls_paint(Canvas *const canvas, const Map *const map,
                         const RaycastCamera *const camera) {
+    const ResourceManager *manager = resource_manager_get();
+    if (!manager) {
+        return;
+    }
+
     for (unsigned int x = 0; x < SIRIUS_VIRTUAL_WINDOW_WIDTH; ++x) {
         Vector2 ray_direction = ray_direction_for_column(camera, x);
-        RayHit ray = cast_ray(map, camera->position, ray_direction);
+        RayHit ray = cast_ray(map, camera->position, ray_direction, false);
         canvas->zbuffer[x] = ray.distance;
 
         WallSlice slice = wall_slice_project(&ray);
-        int tex_x = wall_texture_x(camera, &ray, ray_direction);
-        WallTextureType texture_type = wall_texture_type(map, &ray);
+        int tex_x = ray.hit_door ? door_texture_x(map, camera, &ray, ray_direction)
+                                 : wall_texture_x(camera, &ray, ray_direction);
 
-        const Color *tile_pixels = resource_manager_wall_pixels(texture_type);
+        const Color *tile_pixels = nullptr;
+        if (ray.hit_door) {
+            MapCellType cell = map->cells[ray.hit_cell_y * map->width + ray.hit_cell_x];
+            tile_pixels = resource_manager_atlas_pixels(&manager->doors, map_door_tile(cell));
+
+        } else if ((ray.hit_cell_x >= map->width) || (ray.hit_cell_y >= map->height)) {
+            tile_pixels = resource_manager_atlas_pixels(&manager->walls, 0);
+
+        } else {
+            MapCellType cell = map->cells[ray.hit_cell_y * map->width + ray.hit_cell_x];
+            tile_pixels = resource_manager_atlas_pixels(&manager->walls, map_wall_tile(cell));
+        }
+
         if (!tile_pixels) {
             continue;
         }
@@ -240,14 +282,23 @@ static int wall_texture_x(const RaycastCamera *const camera, const RayHit *const
     return tex_x;
 }
 
-static WallTextureType wall_texture_type(const Map *const map, const RayHit *const ray) {
-    bool is_outside_map = (ray->hit_cell_x >= map->width) || (ray->hit_cell_y >= map->height);
-    if (is_outside_map) {
-        return WALL_TEXTURE_TYPE_WALL;
+static int door_texture_x(const Map *const map, const RaycastCamera *const camera,
+                          const RayHit *const ray, Vector2 ray_direction) {
+    float along = (ray->hit_horizontal == 0)
+                      ? (camera->position.y + ray->distance * ray_direction.y)
+                      : (camera->position.x + ray->distance * ray_direction.x);
+    int cell = (ray->hit_horizontal == 0) ? (int)ray->hit_cell_y : (int)ray->hit_cell_x;
+    float open = map_door_open(map, ray->hit_cell_x, ray->hit_cell_y);
+
+    int tex_x = (int)((along - (float)cell - open) * (float)SIRIUS_TILE_SIZE);
+    if (tex_x < 0) {
+        tex_x = 0;
+    }
+    if (tex_x > SIRIUS_TILE_SIZE - 1) {
+        tex_x = SIRIUS_TILE_SIZE - 1;
     }
 
-    MapCellType cell = map->cells[ray->hit_cell_y * map->width + ray->hit_cell_x];
-    return (cell == MAP_CELL_TYPE_WALL) ? WALL_TEXTURE_TYPE_WALL : WALL_TEXTURE_TYPE_BRICK;
+    return tex_x;
 }
 
 static void wall_column_paint(Canvas *const canvas, unsigned int x, const Color *const tile_pixels,
@@ -332,7 +383,11 @@ static const Color *sprite_frame_pixels(const Sprite *const sprite) {
 
     unsigned int atlas_index = (unsigned int)sprite->pixels_index[sprite->pixels_index_active];
     if (atlas_index >= sprite->texture_atlas->count) {
-        return nullptr;
+        if (sprite->texture_atlas->count == 0) {
+            return nullptr;
+        }
+
+        atlas_index = 0;
     }
 
     return sprite->texture_atlas->pixels[atlas_index];

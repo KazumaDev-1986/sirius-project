@@ -13,7 +13,7 @@ static GameObjectList object_list = (GameObjectList){};
 // Static functions declarated.
 // *************************************
 static void game_object_create(const void *ptr);
-static void create_barrel_game_object(const GameObjectData *data);
+static void create_prop_game_object(const GameObjectData *data, unsigned int tile);
 
 // *************************************
 // Public functions implemented.
@@ -82,14 +82,17 @@ static void game_object_create(const void *ptr) {
 
     switch (data->type) {
         case GAME_OBJECT_TYPE_BARREL:
-            create_barrel_game_object(data);
+            create_prop_game_object(data, 0);
+            break;
+        case GAME_OBJECT_TYPE_PROP:
+            create_prop_game_object(data, data->prop);
             break;
         default:
             break;
     }
 }
 
-static void create_barrel_game_object(const GameObjectData *data) {
+static void create_prop_game_object(const GameObjectData *data, unsigned int tile) {
     unsigned int index = object_list.count;
 
     object_list.objects[index].position = data->position;
@@ -99,13 +102,13 @@ static void create_barrel_game_object(const GameObjectData *data) {
     object_list.objects[index].sprite.texture_atlas = &manager->props;
     int *pixels_index = MemAlloc(sizeof(int));
     if (!pixels_index) {
-        TraceLog(LOG_ERROR, "[GameObject] Error to create barrel: out of memory.");
+        TraceLog(LOG_ERROR, "[GameObject] Error to create prop: out of memory.");
         has_loaded_error = true;
         return;
     }
     object_list.objects[index].sprite.height_world = 1.0f;
     object_list.objects[index].sprite.pixels_index = pixels_index;
-    object_list.objects[index].sprite.pixels_index[0] = 0;
+    object_list.objects[index].sprite.pixels_index[0] = (int)tile;
     object_list.objects[index].sprite.pixels_index_count = 1;
     object_list.objects[index].sprite.pixels_index_active = 0;
 

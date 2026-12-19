@@ -4,10 +4,11 @@
 #include "include/rl/raylib.h"
 #include "include/sprite.h"
 
-#define SIRIUS_MAX_GAME_OBJECT_NUMBER 8
+#define SIRIUS_MAX_GAME_OBJECT_NUMBER 64
 
 typedef enum {
     GAME_OBJECT_TYPE_BARREL = 0,
+    GAME_OBJECT_TYPE_PROP = 1,
 
 } GameObjectType;
 
@@ -21,6 +22,7 @@ typedef struct {
 typedef struct {
     GameObjectType type;
     Vector2 position;
+    unsigned int prop;
 
 } GameObjectData;
 

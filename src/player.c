@@ -1,20 +1,22 @@
+#include "include/player.h"
 #include "include/config.h"
 #include "include/input_handler.h"
 #include "include/map.h"
-#include "include/player.h"
 #include "include/raycast_camera.h"
+#include "include/raycaster.h"
 #include "include/rl/raylib.h"
 #include <math.h>
 
 // *************************************
 // Static functions declarated.
 // *************************************
-static void player_action_trigger(Player *const player, const Map *const map);
+static void player_action_trigger(Player *const player, Map *const map);
 static void player_rotate(Player *const player, float angle);
 static void player_move(Player *const player, const Map *const map, float delta);
 static void player_strafe(Player *const player, const Map *const map, float delta);
 static void player_pitch(Player *const player, float delta_px);
 static void player_bob(Player *const player, bool is_moving);
+static void player_open_door(Player *const player, Map *const map);
 
 // *************************************
 // Public functions implemented.
@@ -57,14 +59,14 @@ void player_destroy(Player **player_ptr) {
 #endif
 }
 
-void player_update(Player *const player, const Map *const map) {
+void player_update(Player *const player, Map *const map) {
     player_action_trigger(player, map);
 }
 
 // *************************************
 // Static functions implemented.
 // *************************************
-static void player_action_trigger(Player *const player, const Map *const map) {
+static void player_action_trigger(Player *const player, Map *const map) {
     float velocity = 0.06f;
 
     if (input_handler_is_down(ACTION_TYPE_UP)) {
@@ -84,6 +86,10 @@ static void player_action_trigger(Player *const player, const Map *const map) {
         input_handler_is_down(ACTION_TYPE_UP) || input_handler_is_down(ACTION_TYPE_DOWN) ||
         input_handler_is_down(ACTION_TYPE_LEFT) || input_handler_is_down(ACTION_TYPE_RIGHT);
     player_bob(player, is_moving);
+
+    if (input_handler_is_pressed(ACTION_TYPE_OPEN)) {
+        player_open_door(player, map);
+    }
 
     Vector2 mouse = input_handler_mouse_delta();
     player_rotate(player, mouse.x * SIRIUS_MOUSE_YAW_SENSITIVITY);
@@ -141,4 +147,25 @@ static void player_bob(Player *const player, bool is_moving) {
     }
 
     player->camera.eye_height = 0.5f + SIRIUS_BOB_AMPLITUDE * sinf(player->bob_phase);
+}
+
+static void player_open_door(Player *const player, Map *const map) {
+    RayHit ray = cast_ray(map, player->camera.position, player->camera.direction, true);
+    if (!ray.hit_door || ray.distance > SIRIUS_DOOR_REACH) {
+        return;
+    }
+
+    if (map_door_open(map, ray.hit_cell_x, ray.hit_cell_y) >= 1.0f) {
+        float radius = SIRIUS_PLAYER_COLLISION_RADIUS;
+        Vector2 position = player->camera.position;
+        bool overlapping = ((int)floorf(position.x - radius) <= (int)ray.hit_cell_x &&
+                            (int)floorf(position.x + radius) >= (int)ray.hit_cell_x &&
+                            (int)floorf(position.y - radius) <= (int)ray.hit_cell_y &&
+                            (int)floorf(position.y + radius) >= (int)ray.hit_cell_y);
+        if (overlapping) {
+            return;
+        }
+    }
+
+    map_toggle_door(map, ray.hit_cell_x, ray.hit_cell_y);
 }
