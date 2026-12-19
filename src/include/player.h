@@ -7,6 +7,7 @@
 
 typedef struct {
     RaycastCamera camera;
+    float bob_phase;
 } Player;
 
 #if defined(__cplusplus)

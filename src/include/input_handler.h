@@ -18,8 +18,8 @@ typedef enum {
 typedef struct {
     KeyboardKey key;
     GamepadButton button;
-    
-}InputAction;
+
+} InputAction;
 
 #if defined(__cplusplus)
 extern "C" {
@@ -28,6 +28,7 @@ extern "C" {
 void input_handler_update(void);
 bool input_handler_is_down(ActionType action);
 bool input_handler_is_pressed(ActionType action);
+Vector2 input_handler_mouse_delta(void);
 void input_handler_consume_edges(void);
 
 #if defined(__cplusplus)

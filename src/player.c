@@ -1,3 +1,4 @@
+#include "include/config.h"
 #include "include/input_handler.h"
 #include "include/map.h"
 #include "include/player.h"
@@ -11,6 +12,9 @@
 static void player_action_trigger(Player *const player, const Map *const map);
 static void player_rotate(Player *const player, float angle);
 static void player_move(Player *const player, const Map *const map, float delta);
+static void player_strafe(Player *const player, const Map *const map, float delta);
+static void player_pitch(Player *const player, float delta_px);
+static void player_bob(Player *const player, bool is_moving);
 
 // *************************************
 // Public functions implemented.
@@ -26,7 +30,10 @@ Result player_create(Vector2 position, Vector2 direction) {
 
     player->camera.position = position;
     player->camera.direction = direction;
-    player->camera.plane = (Vector2){0.0f, 0.66f};
+    player->camera.plane = (Vector2){0.0f, SIRIUS_CAMERA_PLANE_LENGTH};
+    player->camera.pitch_px = 0.0f;
+    player->camera.eye_height = 0.5f;
+    player->bob_phase = 0.0f;
 
     result.data = player;
     result.ok = true;
@@ -68,10 +75,19 @@ static void player_action_trigger(Player *const player, const Map *const map) {
     }
 
     if (input_handler_is_down(ACTION_TYPE_LEFT)) {
-        player_rotate(player, -2.0f * DEG2RAD);
+        player_strafe(player, map, -velocity);
     } else if (input_handler_is_down(ACTION_TYPE_RIGHT)) {
-        player_rotate(player, 2.0f * DEG2RAD);
+        player_strafe(player, map, velocity);
     }
+
+    bool is_moving =
+        input_handler_is_down(ACTION_TYPE_UP) || input_handler_is_down(ACTION_TYPE_DOWN) ||
+        input_handler_is_down(ACTION_TYPE_LEFT) || input_handler_is_down(ACTION_TYPE_RIGHT);
+    player_bob(player, is_moving);
+
+    Vector2 mouse = input_handler_mouse_delta();
+    player_rotate(player, mouse.x * SIRIUS_MOUSE_YAW_SENSITIVITY);
+    player_pitch(player, mouse.y);
 }
 
 static void player_rotate(Player *const player, float angle_value) {
@@ -91,4 +107,38 @@ static void player_move(Player *const player, const Map *const map, float delta)
     if (map_is_walkable(map, position)) {
         player->camera.position = position;
     }
+}
+
+static void player_strafe(Player *const player, const Map *const map, float delta) {
+    Vector2 position = player->camera.position;
+    float scale = delta / SIRIUS_CAMERA_PLANE_LENGTH;
+
+    position.x += player->camera.plane.x * scale;
+    position.y += player->camera.plane.y * scale;
+
+    if (map_is_walkable(map, position)) {
+        player->camera.position = position;
+    }
+}
+
+static void player_pitch(Player *const player, float delta_px) {
+    player->camera.pitch_px -= delta_px * SIRIUS_MOUSE_PITCH_SENSITIVITY;
+
+    if (player->camera.pitch_px > SIRIUS_MAX_PITCH_PX) {
+        player->camera.pitch_px = SIRIUS_MAX_PITCH_PX;
+    }
+    if (player->camera.pitch_px < -SIRIUS_MAX_PITCH_PX) {
+        player->camera.pitch_px = -SIRIUS_MAX_PITCH_PX;
+    }
+}
+
+static void player_bob(Player *const player, bool is_moving) {
+    if (is_moving) {
+        player->bob_phase += SIRIUS_BOB_SPEED;
+    } else {
+        float rest = floorf(player->bob_phase / PI + 0.5f) * PI;
+        player->bob_phase += (rest - player->bob_phase) * 0.3f;
+    }
+
+    player->camera.eye_height = 0.5f + SIRIUS_BOB_AMPLITUDE * sinf(player->bob_phase);
 }

@@ -7,6 +7,8 @@ typedef struct {
     Vector2 position;
     Vector2 direction;
     Vector2 plane;
+    float pitch_px;
+    float eye_height;
 
 } RaycastCamera;
 

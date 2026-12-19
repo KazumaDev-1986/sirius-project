@@ -85,6 +85,8 @@ static Result gameplay_screen_create(void) {
     gameplay_screen->player = result_player.data;
     gameplay_screen->canvas = result_canvas.data;
 
+    DisableCursor();
+
     result.data = gameplay_screen;
     result.ok = true;
 
@@ -117,6 +119,9 @@ static void gameplay_screen_destroy(void *ptr) {
     }
 
     GameplayScreen **gameplay_screen_ptr = ptr;
+
+    EnableCursor();
+
     if ((*gameplay_screen_ptr)->player) {
         player_destroy(&(*gameplay_screen_ptr)->player);
     }
