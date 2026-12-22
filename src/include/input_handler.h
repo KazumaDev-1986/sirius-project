@@ -18,8 +18,7 @@ typedef enum {
 typedef struct {
     KeyboardKey key;
     GamepadButton button;
-    
-}InputAction;
+} InputAction;
 
 #if defined(__cplusplus)
 extern "C" {

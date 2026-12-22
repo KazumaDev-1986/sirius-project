@@ -10,7 +10,7 @@
 // *************************************
 static void init_raylib(void);
 static void deinit_raylib(void);
-[[nodiscard]] static bool game_update(Game *const game);
+static bool game_update(Game *const game);
 static void game_draw(const Game *const game);
 
 // *************************************
@@ -110,6 +110,7 @@ static void init_raylib(void) {
     SetTraceLogLevel(log_level);
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
     InitWindow(SIRIUS_WINDOW_WIDTH, SIRIUS_WINDOW_HEIGHT, SIRIUS_WINDOW_TITLE);
+    DisableCursor();
 }
 
 static void deinit_raylib(void) {

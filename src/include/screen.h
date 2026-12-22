@@ -1,7 +1,7 @@
 #ifndef SIRIUS_SCREEN_H
 #define SIRIUS_SCREEN_H
 
-#include "include/canvas.h"
+#include "include/core/render.h"
 #include "include/map.h"
 #include "include/player.h"
 
@@ -32,7 +32,7 @@ typedef struct {
 
 typedef struct {
     ScreenType type;
-    Canvas *canvas;
+    Render *render;
     Map *map;
     Player *player;
 

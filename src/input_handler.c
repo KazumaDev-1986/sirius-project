@@ -6,10 +6,10 @@
 // Static functions declarated.
 // *************************************
 static InputAction input_actions[ACTION_TYPE_COUNT] = {
-    [ACTION_TYPE_UP] = {.key = KEY_UP, .button = GAMEPAD_BUTTON_LEFT_FACE_UP},
-    [ACTION_TYPE_RIGHT] = {.key = KEY_RIGHT, .button = GAMEPAD_BUTTON_LEFT_FACE_RIGHT},
-    [ACTION_TYPE_DOWN] = {.key = KEY_DOWN, .button = GAMEPAD_BUTTON_LEFT_FACE_DOWN},
-    [ACTION_TYPE_LEFT] = {.key = KEY_LEFT, .button = GAMEPAD_BUTTON_LEFT_FACE_LEFT},
+    [ACTION_TYPE_UP] = {.key = KEY_W, .button = GAMEPAD_BUTTON_LEFT_FACE_UP},
+    [ACTION_TYPE_RIGHT] = {.key = KEY_D, .button = GAMEPAD_BUTTON_LEFT_FACE_RIGHT},
+    [ACTION_TYPE_DOWN] = {.key = KEY_S, .button = GAMEPAD_BUTTON_LEFT_FACE_DOWN},
+    [ACTION_TYPE_LEFT] = {.key = KEY_A, .button = GAMEPAD_BUTTON_LEFT_FACE_LEFT},
     [ACTION_TYPE_ENTER] = {.key = KEY_ENTER, .button = GAMEPAD_BUTTON_RIGHT_FACE_DOWN},
     [ACTION_TYPE_ESCAPE] = {.key = KEY_ESCAPE, .button = GAMEPAD_BUTTON_MIDDLE_RIGHT},
 };
