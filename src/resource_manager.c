@@ -50,8 +50,10 @@ void resource_manager_deinit(void) {
         return;
     }
 
-    if (manager->walls.atlas.id != 0 && manager->walls.atlas.width != 0) {
-        UnloadTexture(manager->walls.atlas);
+    if (manager->walls.texture.id != 0 && manager->walls.texture.width != 0) {
+        UnloadImageColors(manager->walls.colors);
+        manager->walls.colors = nullptr;
+        UnloadTexture(manager->walls.texture);
     }
 
     MemFree(manager);
@@ -78,26 +80,18 @@ static bool load_wall_texture(ResourceManager *const manager) {
         return loaded;
     }
 
-    manager->walls.atlas = LoadTexture(SIRIUS_WALL_TEXTURES_PATH);
-    WallTexture *const walls = &manager->walls;
+    manager->walls.texture = LoadTexture(SIRIUS_WALL_TEXTURES_PATH);
+    AtlasTexture *const walls = &manager->walls;
 
-    if (walls->atlas.id == 0 || walls->atlas.width == 0) {
-        TraceLog(LOG_ERROR, "[ResourceManager] Error to load WallTexture atlas.");
+    if (walls->texture.id == 0 || walls->texture.width == 0) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to load WallTexture texture.");
         return loaded;
     }
 
-    int width = walls->atlas.width / SIRIUS_TILE_SIZE;
-    int height = walls->atlas.height / SIRIUS_TILE_SIZE;
+    Image image = LoadImageFromTexture(walls->texture);
+    walls->colors = LoadImageColors(image);
 
-    for (int y = 0; y < height && walls->count < WALL_TEXTURE_TYPE_COUNT; ++y) {
-        for (int x = 0; x < width && walls->count < WALL_TEXTURE_TYPE_COUNT; ++x) {
-            Rectangle rec = {x * SIRIUS_TILE_SIZE, y * SIRIUS_TILE_SIZE, SIRIUS_TILE_SIZE,
-                             SIRIUS_TILE_SIZE};
-
-            walls->items[y * width + x] = rec;
-            ++walls->count;
-        }
-    }
+    UnloadImage(image);
 
     loaded = true;
     return loaded;

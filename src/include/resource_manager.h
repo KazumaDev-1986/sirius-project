@@ -10,14 +10,12 @@ typedef enum {
 } WallTextureType;
 
 typedef struct {
-    Texture atlas;
-    Rectangle items[WALL_TEXTURE_TYPE_COUNT];
-    unsigned int count;
-
-} WallTexture;
+    Texture texture;
+    Color *colors;
+} AtlasTexture;
 
 typedef struct {
-    WallTexture walls;
+    AtlasTexture walls;
 
 } ResourceManager;
 

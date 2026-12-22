@@ -110,8 +110,8 @@ static void player_move(Player *const player, const Map *const map, float delta)
         return;
     }
 
-    MapCellType tile = map->cells[cell_y * map->width + cell_x];
-    if (tile == MAP_CELL_TYPE_GROUND) {
+    Tile tile = map->tiles[cell_y * map->width + cell_x];
+    if (tile.type == MAP_TILE_FLOOR) {
         camera->position.x = x;
         camera->position.y = y;
         player->is_moving = true;
@@ -133,8 +133,8 @@ static void player_strafe(Player *const player, const Map *const map, float delt
         return;
     }
 
-    MapCellType tile = map->cells[cell_y * map->width + cell_x];
-    if (tile == MAP_CELL_TYPE_GROUND) {
+    Tile tile = map->tiles[cell_y * map->width + cell_x];
+    if (tile.type == MAP_TILE_FLOOR) {
         camera->position.x = x;
         camera->position.y = y;
         player->is_moving = true;

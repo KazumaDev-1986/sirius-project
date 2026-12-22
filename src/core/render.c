@@ -1,6 +1,7 @@
 #include "include/config.h"
 #include "include/core/render.h"
 #include "include/map.h"
+#include "include/resource_manager.h"
 #include "include/rl/raylib.h"
 #include "include/utils.h"
 #include <math.h>
@@ -114,6 +115,11 @@ static void update_texture(Render *const render) {
 
 static void wall_paint(Render *const render, const Map *const map, const Player *const player) {
 
+    const ResourceManager *manager = resource_manager_get();
+    if (!manager) {
+        return;
+    }
+
     float horizon_y = (int)SIRIUS_HORIZON_SCREEN + sinf(bobbing_phase) * 3;
 
     for (unsigned int x = 0; x < SIRIUS_VIRTUAL_WINDOW_WIDTH; ++x) {
@@ -135,14 +141,42 @@ static void wall_paint(Render *const render, const Map *const map, const Player 
         float start_y = fmax(0, start_y_raw);
         float end_y = fmin(SIRIUS_VIRTUAL_WINDOW_HEIGHT - 1, end_y_raw);
 
-        for (unsigned int y = start_y; y < end_y; ++y) {
+        //--
+        Tile tile = map->tiles[ray_hit.cell_y * map->width + ray_hit.cell_x];
+        float pto = 0;
+        if (ray_hit.hit_horizontal == 0) {
+            pto = player->camera.position.y + ray_hit.distance * ray_dir_y;
+        } else {
+            pto = player->camera.position.x + ray_hit.distance * ray_dir_x;
+        }
+        float u = pto - floorf(pto);
+        bool is_vertical = ray_hit.hit_horizontal == 0 && ray_dir_x > 0;
+        bool is_horizontal = ray_hit.hit_horizontal == 1 && ray_dir_y < 0;
+        if (is_vertical || is_horizontal) {
+            u = 1.0f - u;
+        }
 
-            Color color = (ray_hit.hit_horizontal == 0) ? GRAY : DARKGRAY;
-            if (ray_hit.distance > 6.5) {
-                color = ColorBrightness(color, -0.89f);
+        int seg_width = manager->walls.texture.width / SIRIUS_TILE_SIZE;
+        int tx = fminf(fmaxf(0, floorf(u * SIRIUS_TILE_SIZE)), (SIRIUS_TILE_SIZE - 1));
+        int sx_base = (tile.id % seg_width) * SIRIUS_TILE_SIZE;
+        int sx = sx_base + tx;
+
+        int sy_base = (tile.id / seg_width) * SIRIUS_TILE_SIZE;
+        float v_step = SIRIUS_TILE_SIZE / height;
+        float v_pos = (start_y - start_y_raw) * v_step;
+
+        for (unsigned int y = start_y; y < end_y; ++y) {
+            int ty = fminf(fmaxf(0, floorf(v_pos)), SIRIUS_TILE_SIZE - 1);
+            int sy = sy_base + ty;
+
+            Color color = manager->walls.colors[sy * manager->walls.texture.width + sx];
+            if (ray_hit.distance > 8.5) {
+                color = ColorBrightness(color, -0.98);
             }
 
             render->buffer_color[y * SIRIUS_VIRTUAL_WINDOW_WIDTH + x] = color;
+
+            v_pos += v_step;
         }
     }
 }
@@ -193,8 +227,8 @@ static RayHit get_ray_hit(float pos_x, float pos_y, float dir_x, float dir_y,
             break;
         }
 
-        MapCellType tile = map->cells[cell_y * map->width + cell_x];
-        if (tile == MAP_CELL_TYPE_BRICK || tile == MAP_CELL_TYPE_WALL) {
+        Tile tile = map->tiles[cell_y * map->width + cell_x];
+        if (tile.type == MAP_TILE_WALL) {
             hit = true;
         }
     }

@@ -5,20 +5,21 @@
 #include "include/utils.h"
 
 typedef enum {
-    MAP_CELL_TYPE_UNDEFINED = '?',
-    MAP_CELL_TYPE_WALL = '#',
-    MAP_CELL_TYPE_BRICK = '%',
-    MAP_CELL_TYPE_GROUND = '.',
-    MAP_CELL_TYPE_PLAYER_SPAWN = 'P',
+    MAP_TILE_WALL,
+    MAP_TILE_FLOOR,
+} MapTileType;
 
-} MapCellType;
+typedef struct {
+    unsigned int id;
+    MapTileType type;
+    char chr;
+} Tile;
 
 typedef struct {
     unsigned int width;
     unsigned int height;
-    MapCellType *cells;
+    Tile *tiles;
     Vector2 player_spawn;
-    
 } Map;
 
 #if defined(__cplusplus)
@@ -32,4 +33,3 @@ void map_destroy(Map **map_ptr);
 #endif
 
 #endif // SIRIUS_MAP_H
-
