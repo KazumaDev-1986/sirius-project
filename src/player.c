@@ -1,3 +1,4 @@
+#include "include/config.h"
 #include "include/input_handler.h"
 #include "include/map.h"
 #include "include/player.h"
@@ -82,7 +83,11 @@ static void player_action_trigger(Player *const player, const Map *const map) {
 static void player_rotate(Player *const player) {
     Vector2 delta = GetMouseDelta();
 
-    float angle = DEG2RAD * delta.x * 0.2;
+    float angle = DEG2RAD * delta.x * SIRIUS_MOUSE_YAW_SENSITIVITY;
+
+    player->pitch_px += -delta.y * SIRIUS_MOUSE_PITCH_SENSITIVITY;
+    player->pitch_px =
+        fminf(fmaxf(-SIRIUS_PITCH_LIMIT, player->pitch_px), SIRIUS_PITCH_LIMIT);
 
     float cos_angle = cosf(angle);
     float sin_angle = sinf(angle);

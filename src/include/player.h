@@ -8,6 +8,8 @@
 typedef struct {
     RaycastCamera camera;
     bool is_moving;
+    float pitch_px;
+
 } Player;
 
 #if defined(__cplusplus)

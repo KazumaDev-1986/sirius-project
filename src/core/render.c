@@ -18,7 +18,7 @@ static void wall_paint(Render *const render, const Map *const map, const Player 
 static void row_texture(Color *buffer_color, const RaycastCamera *const camera,
                         const Map *const map, AtlasTextureType type, int y, float row_dist);
 static void floor_paint(Render *const render, const Map *const map, const Player *const player);
-static float horizon_y_get(const Render *const render);
+static float horizon_y_get(const Render *const render, float pitch_px);
 static float fog_brightness(float dist);
 
 // *************************************
@@ -120,7 +120,7 @@ static void wall_paint(Render *const render, const Map *const map, const Player 
         return;
     }
 
-    float horizon_y = horizon_y_get(render);
+    float horizon_y = horizon_y_get(render, player->pitch_px);
 
     for (unsigned int x = 0; x < SIRIUS_VIRTUAL_WINDOW_WIDTH; ++x) {
         float cam_x = 2.0f * ((float)x / SIRIUS_VIRTUAL_WINDOW_WIDTH) - 1.0f;
@@ -233,7 +233,7 @@ static void row_texture(Color *buffer_color, const RaycastCamera *const camera,
 
 static void floor_paint(Render *const render, const Map *const map, const Player *const player) {
     unsigned int window_height = SIRIUS_VIRTUAL_WINDOW_HEIGHT;
-    float window_horizon = horizon_y_get(render);
+    float window_horizon = horizon_y_get(render, player->pitch_px);
 
     for (unsigned int y = (window_horizon + 1); y < window_height; ++y) {
         float row_dist = (0.5f * window_height) / (y - window_horizon);
@@ -241,8 +241,10 @@ static void floor_paint(Render *const render, const Map *const map, const Player
     }
 }
 
-static float horizon_y_get(const Render *const render) {
-    return (int)SIRIUS_HORIZON_SCREEN + sinf(render->bobbing_phase) * 3.0f;
+static float horizon_y_get(const Render *const render, float pitch_px) {
+    float horizon = (int)SIRIUS_HORIZON_SCREEN + pitch_px;
+    horizon += sinf(render->bobbing_phase) * 3.0f;
+    return horizon;
 }
 
 static float fog_brightness(float dist) {
