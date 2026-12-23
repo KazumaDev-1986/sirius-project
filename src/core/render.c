@@ -19,6 +19,7 @@ static void row_texture(Color *buffer_color, const RaycastCamera *const camera,
                         const Map *const map, AtlasTextureType type, int y, float row_dist);
 static void floor_paint(Render *const render, const Map *const map, const Player *const player);
 static float horizon_y_get(const Render *const render);
+static float fog_brightness(float dist);
 
 // *************************************
 // Public functions implemented.
@@ -168,9 +169,7 @@ static void wall_paint(Render *const render, const Map *const map, const Player 
             int sy = sy_base + ty;
 
             Color color = atlas->colors[sy * atlas->texture.width + sx];
-            if (ray_hit.distance > 8.5) {
-                color = ColorBrightness(color, -0.98);
-            }
+            color = ColorBrightness(color, fog_brightness(ray_hit.distance));
 
             render->buffer_color[y * SIRIUS_VIRTUAL_WINDOW_WIDTH + x] = color;
 
@@ -207,19 +206,23 @@ static void row_texture(Color *buffer_color, const RaycastCamera *const camera,
         bool is_y_bounds = cell_y >= 0 && cell_y < (int)map->height;
 
         if (is_x_bounds && is_y_bounds) {
+            Color color = BLACK;
             Tile tile = map->tiles[cell_y * map->width + cell_x];
+            if (tile.type == MAP_TILE_FLOOR) {
+                float fx = wx - floorf(wx);
+                float fy = wy - floorf(wy);
 
-            float fx = wx - floorf(wx);
-            float fy = wy - floorf(wy);
+                int tx = fminf((fx * tile_size), tile_size - 1);
+                int ty = fminf((fy * tile_size), tile_size - 1);
 
-            int tx = fminf((fx * tile_size), tile_size - 1);
-            int ty = fminf((fy * tile_size), tile_size - 1);
+                int tw = atlas->texture.width;
+                int sg = tw / tile_size;
+                int sx = (tile.id % sg) * tile_size + tx;
+                int sy = (tile.id / sg) * tile_size + ty;
+                color = atlas->colors[sy * tw + sx];
+                color = ColorBrightness(color, fog_brightness(row_dist));
+            }
 
-            int tw = atlas->texture.width;
-            int sg = tw / tile_size;
-            int sx = (tile.id % sg) * tile_size + tx;
-            int sy = (tile.id / sg) * tile_size + ty;
-            Color color = atlas->colors[sy * tw + sx];
             buffer_color[y * window_width + x] = color;
         }
 
@@ -240,4 +243,9 @@ static void floor_paint(Render *const render, const Map *const map, const Player
 
 static float horizon_y_get(const Render *const render) {
     return (int)SIRIUS_HORIZON_SCREEN + sinf(render->bobbing_phase) * 3.0f;
+}
+
+static float fog_brightness(float dist) {
+    float factor = fmax(SIRIUS_FOG_BRIGHTNESS_MIN, 1.0f - dist / SIRIUS_FOG_RANGE);
+    return fminf(SIRIUS_FOG_BRIGHTNESS_MAX, factor);
 }

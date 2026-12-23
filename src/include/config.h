@@ -24,4 +24,8 @@
 #define SIRIUS_FLOOR_TEXTURES_PATH "data/textures/floors.png"
 #define SIRIUS_CEILING_TEXTURES_PATH "data/textures/ceilings.png"
 
+#define SIRIUS_FOG_BRIGHTNESS_MIN -0.95f
+#define SIRIUS_FOG_BRIGHTNESS_MAX -0.05f
+#define SIRIUS_FOG_RANGE 2.5f
+
 #endif // SIRIUS_CONFIG_H
