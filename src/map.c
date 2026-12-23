@@ -9,15 +9,16 @@
 // *************************************
 // Static Data declarated.
 // *************************************
-static const char map_spawn_tile = 'P';
-static const char *map_wall_tiles = "#%";
-static const char *map_floor_tiles = ".";
+static const char map_spawn_tile = '@';
+static const char *map_wall_tiles = "0123456789";
+static const char *map_floor_tiles = ".,:;~_";
 
 // *************************************
 // Static functions declarated.
 // *************************************
 static bool load_map(Map *const map, const char *file_name);
 static int find_char_index(const char *str, char c);
+
 // *************************************
 // Public functions implemented.
 // *************************************

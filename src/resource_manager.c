@@ -10,7 +10,8 @@ static ResourceManager *manager = nullptr;
 // *************************************
 // Static functions declarated.
 // *************************************
-static bool load_wall_texture(ResourceManager *const resource_manager);
+static bool load_atlas_texture(AtlasTexture *const atlas, AtlasTextureType type);
+static const char *get_file_path(AtlasTextureType type);
 
 // *************************************
 // Public functions implemented.
@@ -29,10 +30,19 @@ bool resource_manager_init(void) {
     }
     *manager = (ResourceManager){};
 
-    if (!load_wall_texture(manager)) {
+    if (!load_atlas_texture(&manager->walls, ATLAS_TEXTURE_WALL)) {
         TraceLog(LOG_ERROR, "[ResourceManager] Error to load ResourceManager.");
-        MemFree(manager);
-        manager = nullptr;
+        resource_manager_deinit();
+        return initialized;
+    }
+    if (!load_atlas_texture(&manager->floors, ATLAS_TEXTURE_FLOOR)) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to load ResourceManager.");
+        resource_manager_deinit();
+        return initialized;
+    }
+    if (!load_atlas_texture(&manager->ceilings, ATLAS_TEXTURE_CEILING)) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to load ResourceManager.");
+        resource_manager_deinit();
         return initialized;
     }
 
@@ -50,10 +60,24 @@ void resource_manager_deinit(void) {
         return;
     }
 
-    if (manager->walls.texture.id != 0 && manager->walls.texture.width != 0) {
-        UnloadImageColors(manager->walls.colors);
-        manager->walls.colors = nullptr;
-        UnloadTexture(manager->walls.texture);
+    unsigned int atlas_count = 3;
+    AtlasTexture *atlas_list[] = {
+        &manager->walls,
+        &manager->floors,
+        &manager->ceilings,
+    };
+
+    for (unsigned int i = 0; i < atlas_count; ++i) {
+        AtlasTexture *atlas = atlas_list[i];
+        if (!atlas) {
+            continue;
+        }
+
+        if (atlas->texture.id != 0 && atlas->texture.width != 0) {
+            UnloadImageColors(atlas->colors);
+            atlas->colors = nullptr;
+            UnloadTexture(atlas->texture);
+        }
     }
 
     MemFree(manager);
@@ -68,31 +92,65 @@ const ResourceManager *resource_manager_get(void) {
     return manager;
 }
 
+const AtlasTexture *resource_manager_get_atlas(AtlasTextureType type) {
+    if (!manager) {
+        return nullptr;
+    }
+
+    switch (type) {
+        case ATLAS_TEXTURE_WALL:
+            return &manager->walls;
+        case ATLAS_TEXTURE_FLOOR:
+            return &manager->floors;
+        case ATLAS_TEXTURE_CEILING:
+            return &manager->ceilings;
+        default:
+            return nullptr;
+    }
+}
+
 // *************************************
 // Static functions implemented.
 // *************************************
-static bool load_wall_texture(ResourceManager *const manager) {
+static bool load_atlas_texture(AtlasTexture *const atlas, AtlasTextureType type) {
     bool loaded = false;
 
-    if (!FileExists(SIRIUS_WALL_TEXTURES_PATH)) {
-        TraceLog(LOG_ERROR, "[ResourceManager] Error to load WallTexture %s.",
-                 SIRIUS_WALL_TEXTURES_PATH);
+    const char *file_path = get_file_path(type);
+    if (!file_path) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to load AtlasTexture: %d.", type);
         return loaded;
     }
 
-    manager->walls.texture = LoadTexture(SIRIUS_WALL_TEXTURES_PATH);
-    AtlasTexture *const walls = &manager->walls;
-
-    if (walls->texture.id == 0 || walls->texture.width == 0) {
-        TraceLog(LOG_ERROR, "[ResourceManager] Error to load WallTexture texture.");
+    if (!FileExists(file_path)) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to load AtlasTexture %d.", type);
         return loaded;
     }
 
-    Image image = LoadImageFromTexture(walls->texture);
-    walls->colors = LoadImageColors(image);
+    atlas->texture = LoadTexture(file_path);
+    if (atlas->texture.id == 0 || atlas->texture.width == 0) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to load AtlasTexture texture %d.", type);
+        return loaded;
+    }
+
+    Image image = LoadImageFromTexture(atlas->texture);
+    atlas->colors = LoadImageColors(image);
+    atlas->type = type;
 
     UnloadImage(image);
 
     loaded = true;
     return loaded;
+}
+
+static const char *get_file_path(AtlasTextureType type) {
+    switch (type) {
+        case ATLAS_TEXTURE_WALL:
+            return SIRIUS_WALL_TEXTURES_PATH;
+        case ATLAS_TEXTURE_FLOOR:
+            return SIRIUS_FLOOR_TEXTURES_PATH;
+        case ATLAS_TEXTURE_CEILING:
+            return SIRIUS_CEILING_TEXTURES_PATH;
+    }
+
+    return nullptr;
 }

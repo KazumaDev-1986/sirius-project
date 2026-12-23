@@ -4,19 +4,24 @@
 #include "include/rl/raylib.h"
 
 typedef enum {
-    WALL_TEXTURE_TYPE_WALL = 0,
-    WALL_TEXTURE_TYPE_BRICK,
-    WALL_TEXTURE_TYPE_COUNT,
-} WallTextureType;
+    ATLAS_TEXTURE_WALL,
+    ATLAS_TEXTURE_FLOOR,
+    ATLAS_TEXTURE_CEILING,
+
+} AtlasTextureType;
 
 typedef struct {
     Texture texture;
     Color *colors;
+    AtlasTextureType type;
+    
 } AtlasTexture;
 
 typedef struct {
     AtlasTexture walls;
-
+    AtlasTexture floors;
+    AtlasTexture ceilings;
+    
 } ResourceManager;
 
 #if defined(__cplusplus)
@@ -26,6 +31,7 @@ extern "C" {
 bool resource_manager_init(void);
 void resource_manager_deinit(void);
 const ResourceManager *resource_manager_get(void);
+const AtlasTexture *resource_manager_get_atlas(AtlasTextureType type);
 
 #if defined(__cplusplus)
 }

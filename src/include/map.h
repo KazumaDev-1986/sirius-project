@@ -7,12 +7,15 @@
 typedef enum {
     MAP_TILE_WALL,
     MAP_TILE_FLOOR,
+    MAP_TILE_CEILING,
+
 } MapTileType;
 
 typedef struct {
     unsigned int id;
     MapTileType type;
     char chr;
+
 } Tile;
 
 typedef struct {

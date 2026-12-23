@@ -9,17 +9,9 @@
 #include "include/utils.h"
 
 typedef struct {
-    unsigned int cell_x;
-    unsigned int cell_y;
-    float distance;
-    bool hit;
-    bool hit_horizontal;
-
-} RayHit;
-
-typedef struct {
     Color buffer_color[SIRIUS_VIRTUAL_WINDOW_AREA];
     Texture texture;
+    float bobbing_phase;
 
 } Render;
 

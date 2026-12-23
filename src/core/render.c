@@ -1,25 +1,24 @@
 #include "include/config.h"
+#include "include/core/ray.h"
 #include "include/core/render.h"
 #include "include/map.h"
+#include "include/raycast_camera.h"
 #include "include/resource_manager.h"
 #include "include/rl/raylib.h"
 #include "include/utils.h"
 #include <math.h>
 
 // *************************************
-// Static data declarated.
-// *************************************
-static float bobbing_phase = 0.0f;
-
-// *************************************
 // Static functions declarated.
 // *************************************
-static void bobbing_phase_init(void);
-static void bobbing_phase_update(const Player *const player);
+static void bobbing_phase_update(Render *const render, const Player *const player);
 static void buffer_color_clear(Color *buffer_color);
 static void update_texture(Render *const render);
 static void wall_paint(Render *const render, const Map *const map, const Player *const player);
-static RayHit get_ray_hit(float pos_x, float pos_y, float dir_x, float dir_y, const Map *const map);
+static void row_texture(Color *buffer_color, const RaycastCamera *const camera,
+                        const Map *const map, AtlasTextureType type, int y, float row_dist);
+static void floor_paint(Render *const render, const Map *const map, const Player *const player);
+static float horizon_y_get(const Render *const render);
 
 // *************************************
 // Public functions implemented.
@@ -27,7 +26,6 @@ static RayHit get_ray_hit(float pos_x, float pos_y, float dir_x, float dir_y, co
 Result render_create(void) {
     Result result = {};
 
-    bobbing_phase_init();
     Render *render = MemAlloc(sizeof(*render));
     if (!render) {
         TraceLog(LOG_ERROR, "[Render] Error to create.");
@@ -78,7 +76,8 @@ void render_destroy(Render **render_ptr) {
 
 void render_update(Render *const render, const Map *const map, const Player *const player) {
     buffer_color_clear(render->buffer_color);
-    bobbing_phase_update(player);
+    bobbing_phase_update(render, player);
+    floor_paint(render, map, player);
     wall_paint(render, map, player);
     update_texture(render);
 }
@@ -90,9 +89,9 @@ void render_draw(Render *const render) {
 // *************************************
 // Static functions implemented.
 // *************************************
-static void bobbing_phase_update(const Player *const player) {
+static void bobbing_phase_update(Render *const render, const Player *const player) {
     if (player->is_moving) {
-        bobbing_phase += 0.25;
+        render->bobbing_phase += 0.25;
     }
 }
 
@@ -115,12 +114,12 @@ static void update_texture(Render *const render) {
 
 static void wall_paint(Render *const render, const Map *const map, const Player *const player) {
 
-    const ResourceManager *manager = resource_manager_get();
-    if (!manager) {
+    const AtlasTexture *atlas = resource_manager_get_atlas(ATLAS_TEXTURE_WALL);
+    if (!atlas) {
         return;
     }
 
-    float horizon_y = (int)SIRIUS_HORIZON_SCREEN + sinf(bobbing_phase) * 3;
+    float horizon_y = horizon_y_get(render);
 
     for (unsigned int x = 0; x < SIRIUS_VIRTUAL_WINDOW_WIDTH; ++x) {
         float cam_x = 2.0f * ((float)x / SIRIUS_VIRTUAL_WINDOW_WIDTH) - 1.0f;
@@ -128,8 +127,8 @@ static void wall_paint(Render *const render, const Map *const map, const Player 
         float ray_dir_x = player->camera.direction.x + player->camera.plane.x * cam_x;
         float ray_dir_y = player->camera.direction.y + player->camera.plane.y * cam_x;
 
-        RayHit ray_hit = get_ray_hit(player->camera.position.x, player->camera.position.y,
-                                     ray_dir_x, ray_dir_y, map);
+        RayHit ray_hit = ray_cast(player->camera.position.x, player->camera.position.y, ray_dir_x,
+                                  ray_dir_y, map);
         if (ray_hit.hit == 0) {
             continue;
         }
@@ -141,7 +140,6 @@ static void wall_paint(Render *const render, const Map *const map, const Player 
         float start_y = fmax(0, start_y_raw);
         float end_y = fmin(SIRIUS_VIRTUAL_WINDOW_HEIGHT - 1, end_y_raw);
 
-        //--
         Tile tile = map->tiles[ray_hit.cell_y * map->width + ray_hit.cell_x];
         float pto = 0;
         if (ray_hit.hit_horizontal == 0) {
@@ -156,7 +154,7 @@ static void wall_paint(Render *const render, const Map *const map, const Player 
             u = 1.0f - u;
         }
 
-        int seg_width = manager->walls.texture.width / SIRIUS_TILE_SIZE;
+        int seg_width = atlas->texture.width / SIRIUS_TILE_SIZE;
         int tx = fminf(fmaxf(0, floorf(u * SIRIUS_TILE_SIZE)), (SIRIUS_TILE_SIZE - 1));
         int sx_base = (tile.id % seg_width) * SIRIUS_TILE_SIZE;
         int sx = sx_base + tx;
@@ -169,7 +167,7 @@ static void wall_paint(Render *const render, const Map *const map, const Player 
             int ty = fminf(fmaxf(0, floorf(v_pos)), SIRIUS_TILE_SIZE - 1);
             int sy = sy_base + ty;
 
-            Color color = manager->walls.colors[sy * manager->walls.texture.width + sx];
+            Color color = atlas->colors[sy * atlas->texture.width + sx];
             if (ray_hit.distance > 8.5) {
                 color = ColorBrightness(color, -0.98);
             }
@@ -181,71 +179,65 @@ static void wall_paint(Render *const render, const Map *const map, const Player 
     }
 }
 
-static RayHit get_ray_hit(float pos_x, float pos_y, float dir_x, float dir_y,
-                          const Map *const map) {
-    RayHit ray_hit = (RayHit){};
-
-    unsigned int cell_x = floorf(pos_x);
-    unsigned int cell_y = floorf(pos_y);
-    float progress_x = (dir_x == 0) ? INFINITY : fabs(1 / dir_x);
-    float progress_y = (dir_y == 0) ? INFINITY : fabs(1 / dir_y);
-
-    float dist_x = 0;
-    int step_x = 0;
-    if (dir_x < 0) {
-        dist_x = (pos_x - cell_x) * progress_x;
-        step_x = -1;
-    } else {
-        dist_x = (cell_x + 1 - pos_x) * progress_x;
-        step_x = 1;
-    }
-    float dist_y = 0;
-    int step_y = 0;
-    if (dir_y < 0) {
-        dist_y = (pos_y - cell_y) * progress_y;
-        step_y = -1;
-    } else {
-        dist_y = (cell_y + 1 - pos_y) * progress_y;
-        step_y = 1;
+static void row_texture(Color *buffer_color, const RaycastCamera *const camera,
+                        const Map *const map, AtlasTextureType type, int y, float row_dist) {
+    const AtlasTexture *atlas = resource_manager_get_atlas(type);
+    if (!atlas) {
+        return;
     }
 
-    bool hit = false;
-    bool hit_horizontal = false;
+    unsigned int window_width = SIRIUS_VIRTUAL_WINDOW_WIDTH;
+    unsigned int tile_size = SIRIUS_TILE_SIZE;
 
-    while (hit == false) {
-        if (dist_x < dist_y) {
-            dist_x += progress_x;
-            cell_x += step_x;
-            hit_horizontal = false;
-        } else {
-            dist_y += progress_y;
-            cell_y += step_y;
-            hit_horizontal = true;
+    float rx0 = camera->direction.x - camera->plane.x;
+    float ry0 = camera->direction.y - camera->plane.y;
+    float rx1 = camera->direction.x + camera->plane.x;
+    float ry1 = camera->direction.y + camera->plane.y;
+
+    float wx = camera->position.x + row_dist * rx0;
+    float wy = camera->position.y + row_dist * ry0;
+    float step_x = row_dist * (rx1 - rx0) / window_width;
+    float step_y = row_dist * (ry1 - ry0) / window_width;
+
+    for (unsigned int x = 0; x < window_width; ++x) {
+        int cell_x = (int)floorf(wx);
+        int cell_y = (int)floorf(wy);
+
+        bool is_x_bounds = cell_x >= 0 && cell_x < (int)map->width;
+        bool is_y_bounds = cell_y >= 0 && cell_y < (int)map->height;
+
+        if (is_x_bounds && is_y_bounds) {
+            Tile tile = map->tiles[cell_y * map->width + cell_x];
+
+            float fx = wx - floorf(wx);
+            float fy = wy - floorf(wy);
+
+            int tx = fminf((fx * tile_size), tile_size - 1);
+            int ty = fminf((fy * tile_size), tile_size - 1);
+
+            int tw = atlas->texture.width;
+            int sg = tw / tile_size;
+            int sx = (tile.id % sg) * tile_size + tx;
+            int sy = (tile.id / sg) * tile_size + ty;
+            Color color = atlas->colors[sy * tw + sx];
+            buffer_color[y * window_width + x] = color;
         }
 
-        if (cell_x >= map->width || cell_y >= map->height) {
-            break;
-        }
-
-        Tile tile = map->tiles[cell_y * map->width + cell_x];
-        if (tile.type == MAP_TILE_WALL) {
-            hit = true;
-        }
+        wx += step_x;
+        wy += step_y;
     }
-
-    if (!hit) {
-        return ray_hit;
-    }
-
-    ray_hit.distance = (hit_horizontal == 0) ? (dist_x - progress_x) : (dist_y - progress_y);
-    ray_hit.cell_x = cell_x;
-    ray_hit.cell_y = cell_y;
-    ray_hit.hit = hit;
-    ray_hit.hit_horizontal = hit_horizontal;
-
-    return ray_hit;
 }
 
-static void bobbing_phase_init(void) {
-    bobbing_phase = 0.0f;
+static void floor_paint(Render *const render, const Map *const map, const Player *const player) {
+    unsigned int window_height = SIRIUS_VIRTUAL_WINDOW_HEIGHT;
+    float window_horizon = horizon_y_get(render);
+
+    for (unsigned int y = (window_horizon + 1); y < window_height; ++y) {
+        float row_dist = (0.5f * window_height) / (y - window_horizon);
+        row_texture(render->buffer_color, &player->camera, map, ATLAS_TEXTURE_FLOOR, y, row_dist);
+    }
+}
+
+static float horizon_y_get(const Render *const render) {
+    return (int)SIRIUS_HORIZON_SCREEN + sinf(render->bobbing_phase) * 3.0f;
 }
