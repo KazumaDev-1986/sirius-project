@@ -6,6 +6,7 @@
 typedef enum {
     ATLAS_TEXTURE_WALL,
     ATLAS_TEXTURE_FLOOR,
+    ATLAS_TEXTURE_PROP,
     ATLAS_TEXTURE_CEILING,
 
 } AtlasTextureType;
@@ -20,6 +21,7 @@ typedef struct {
 typedef struct {
     AtlasTexture walls;
     AtlasTexture floors;
+    AtlasTexture props;
     AtlasTexture ceilings;
     
 } ResourceManager;

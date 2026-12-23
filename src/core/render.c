@@ -142,6 +142,10 @@ static void wall_paint(Render *const render, const Map *const map, const Player 
         float end_y = fmin(SIRIUS_VIRTUAL_WINDOW_HEIGHT - 1, end_y_raw);
 
         Tile tile = map->tiles[ray_hit.cell_y * map->width + ray_hit.cell_x];
+        if (!tile.visible) {
+            continue;
+        }
+
         float pto = 0;
         if (ray_hit.hit_horizontal == 0) {
             pto = player->camera.position.y + ray_hit.distance * ray_dir_y;

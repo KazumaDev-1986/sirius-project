@@ -22,6 +22,7 @@
 #define SIRIUS_TILE_SIZE 64
 #define SIRIUS_WALL_TEXTURES_PATH "data/textures/walls.png"
 #define SIRIUS_FLOOR_TEXTURES_PATH "data/textures/floors.png"
+#define SIRIUS_PROP_TEXTURES_PATH "data/textures/props.png"
 #define SIRIUS_CEILING_TEXTURES_PATH "data/textures/ceilings.png"
 
 #define SIRIUS_MOUSE_YAW_SENSITIVITY 0.2f
@@ -30,6 +31,6 @@
 
 #define SIRIUS_FOG_BRIGHTNESS_MIN -0.95f
 #define SIRIUS_FOG_BRIGHTNESS_MAX -0.05f
-#define SIRIUS_FOG_RANGE 2.5f
+#define SIRIUS_FOG_RANGE 3.5f
 
 #endif // SIRIUS_CONFIG_H

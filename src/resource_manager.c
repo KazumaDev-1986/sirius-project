@@ -40,6 +40,11 @@ bool resource_manager_init(void) {
         resource_manager_deinit();
         return initialized;
     }
+    if (!load_atlas_texture(&manager->props, ATLAS_TEXTURE_PROP)) {
+        TraceLog(LOG_ERROR, "[ResourceManager] Error to load ResourceManager.");
+        resource_manager_deinit();
+        return initialized;
+    }
     if (!load_atlas_texture(&manager->ceilings, ATLAS_TEXTURE_CEILING)) {
         TraceLog(LOG_ERROR, "[ResourceManager] Error to load ResourceManager.");
         resource_manager_deinit();
@@ -60,10 +65,11 @@ void resource_manager_deinit(void) {
         return;
     }
 
-    unsigned int atlas_count = 3;
+    unsigned int atlas_count = 4;
     AtlasTexture *atlas_list[] = {
         &manager->walls,
         &manager->floors,
+        &manager->props,
         &manager->ceilings,
     };
 
@@ -102,6 +108,8 @@ const AtlasTexture *resource_manager_get_atlas(AtlasTextureType type) {
             return &manager->walls;
         case ATLAS_TEXTURE_FLOOR:
             return &manager->floors;
+        case ATLAS_TEXTURE_PROP:
+            return &manager->props;
         case ATLAS_TEXTURE_CEILING:
             return &manager->ceilings;
         default:
@@ -148,6 +156,8 @@ static const char *get_file_path(AtlasTextureType type) {
             return SIRIUS_WALL_TEXTURES_PATH;
         case ATLAS_TEXTURE_FLOOR:
             return SIRIUS_FLOOR_TEXTURES_PATH;
+        case ATLAS_TEXTURE_PROP:
+            return SIRIUS_PROP_TEXTURES_PATH;
         case ATLAS_TEXTURE_CEILING:
             return SIRIUS_CEILING_TEXTURES_PATH;
     }

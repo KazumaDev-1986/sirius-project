@@ -10,8 +10,9 @@
 // Static Data declarated.
 // *************************************
 static const char map_spawn_tile = '@';
-static const char *map_wall_tiles = "0123456789";
+static const char *map_wall_tiles = "-0123456789";
 static const char *map_floor_tiles = ".,:;~_";
+static const char *map_props_tiles = "abc";
 
 // *************************************
 // Static functions declarated.
@@ -118,14 +119,22 @@ static bool load_map(Map *const map, const char *file_name) {
             // TODO: Improve this code.
             int wall_index = find_char_index(map_wall_tiles, chr);
             int floor_index = find_char_index(map_floor_tiles, chr);
+            int prop_index = find_char_index(map_props_tiles, chr);
 
             if (wall_index != -1) {
                 map->tiles[tile_index].id = wall_index;
                 map->tiles[tile_index].type = MAP_TILE_WALL;
+                map->tiles[tile_index].visible = (chr == map_wall_tiles[0]) ? false : true;
             }
             if (floor_index != -1) {
                 map->tiles[tile_index].id = floor_index;
                 map->tiles[tile_index].type = MAP_TILE_FLOOR;
+                map->tiles[tile_index].visible = true;
+            }
+            if (prop_index != -1) {
+                map->tiles[tile_index].id = prop_index;
+                map->tiles[tile_index].type = MAP_TILE_PROP;
+                map->tiles[tile_index].visible = true;
             }
         }
         ++map->height;
