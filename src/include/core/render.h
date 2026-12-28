@@ -12,6 +12,7 @@ typedef struct {
     Color buffer_color[SIRIUS_VIRTUAL_WINDOW_AREA];
     Texture texture;
     float bobbing_phase;
+    float zbuffer[SIRIUS_VIRTUAL_WINDOW_WIDTH];
 
 } Render;
 

@@ -86,8 +86,7 @@ static void player_rotate(Player *const player) {
     float angle = DEG2RAD * delta.x * SIRIUS_MOUSE_YAW_SENSITIVITY;
 
     player->pitch_px += -delta.y * SIRIUS_MOUSE_PITCH_SENSITIVITY;
-    player->pitch_px =
-        fminf(fmaxf(-SIRIUS_PITCH_LIMIT, player->pitch_px), SIRIUS_PITCH_LIMIT);
+    player->pitch_px = fminf(fmaxf(-SIRIUS_PITCH_LIMIT, player->pitch_px), SIRIUS_PITCH_LIMIT);
 
     float cos_angle = cosf(angle);
     float sin_angle = sinf(angle);
@@ -116,7 +115,7 @@ static void player_move(Player *const player, const Map *const map, float delta)
     }
 
     Tile tile = map->tiles[cell_y * map->width + cell_x];
-    if (tile.type == MAP_TILE_FLOOR) {
+    if (tile.type == TILE_FLOOR) {
         camera->position.x = x;
         camera->position.y = y;
         player->is_moving = true;
@@ -139,7 +138,7 @@ static void player_strafe(Player *const player, const Map *const map, float delt
     }
 
     Tile tile = map->tiles[cell_y * map->width + cell_x];
-    if (tile.type == MAP_TILE_FLOOR) {
+    if (tile.type == TILE_FLOOR) {
         camera->position.x = x;
         camera->position.y = y;
         player->is_moving = true;

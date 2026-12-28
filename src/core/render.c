@@ -6,11 +6,26 @@
 #include "include/resource_manager.h"
 #include "include/rl/raylib.h"
 #include "include/utils.h"
+#include <float.h>
 #include <math.h>
+
+typedef struct {
+    const Sprite *sprite;
+    float distance_sq;
+
+} SpriteOrderItem;
 
 // *************************************
 // Static functions declarated.
 // *************************************
+static float horizon_y_get(const Render *const render, float pitch_px);
+static float fog_brightness(float dist);
+static int sprite_clamp_int(int value, int min, int max);
+static float sprite_distance_sq(const Sprite *const sprite, Vector2 position);
+static void sprite_order_sort(SpriteOrderItem *items, unsigned int count);
+static void sprites_paint(Render *const render, const Map *const map, const Player *const player);
+static void sprite_paint_sprite(Render *const render, const Sprite *const sprite,
+                                const RaycastCamera *const camera, float horizon_y);
 static void bobbing_phase_update(Render *const render, const Player *const player);
 static void buffer_color_clear(Color *buffer_color);
 static void update_texture(Render *const render);
@@ -18,8 +33,6 @@ static void wall_paint(Render *const render, const Map *const map, const Player 
 static void row_texture(Color *buffer_color, const RaycastCamera *const camera,
                         const Map *const map, AtlasTextureType type, int y, float row_dist);
 static void floor_paint(Render *const render, const Map *const map, const Player *const player);
-static float horizon_y_get(const Render *const render, float pitch_px);
-static float fog_brightness(float dist);
 
 // *************************************
 // Public functions implemented.
@@ -80,6 +93,7 @@ void render_update(Render *const render, const Map *const map, const Player *con
     bobbing_phase_update(render, player);
     floor_paint(render, map, player);
     wall_paint(render, map, player);
+    sprites_paint(render, map, player);
     update_texture(render);
 }
 
@@ -130,6 +144,7 @@ static void wall_paint(Render *const render, const Map *const map, const Player 
 
         RayHit ray_hit = ray_cast(player->camera.position.x, player->camera.position.y, ray_dir_x,
                                   ray_dir_y, map);
+        render->zbuffer[x] = (ray_hit.hit == 0) ? FLT_MAX : ray_hit.distance;
         if (ray_hit.hit == 0) {
             continue;
         }
@@ -212,7 +227,7 @@ static void row_texture(Color *buffer_color, const RaycastCamera *const camera,
         if (is_x_bounds && is_y_bounds) {
             Color color = BLACK;
             Tile tile = map->tiles[cell_y * map->width + cell_x];
-            if (tile.type == MAP_TILE_FLOOR) {
+            if (tile.type == TILE_FLOOR) {
                 float fx = wx - floorf(wx);
                 float fy = wy - floorf(wy);
 
@@ -252,6 +267,153 @@ static float horizon_y_get(const Render *const render, float pitch_px) {
 }
 
 static float fog_brightness(float dist) {
-    float factor = fmax(SIRIUS_FOG_BRIGHTNESS_MIN, 1.0f - dist / SIRIUS_FOG_RANGE);
+    float factor = fmaxf(SIRIUS_FOG_BRIGHTNESS_MIN, 1.0f - dist / SIRIUS_FOG_RANGE);
     return fminf(SIRIUS_FOG_BRIGHTNESS_MAX, factor);
+}
+
+static int sprite_clamp_int(int value, int min, int max) {
+    if (value < min) {
+        return min;
+    }
+    if (value > max) {
+        return max;
+    }
+    return value;
+}
+
+static float sprite_distance_sq(const Sprite *const sprite, Vector2 position) {
+    float dx = sprite->position.x - position.x;
+    float dy = sprite->position.y - position.y;
+    return dx * dx + dy * dy;
+}
+
+static void sprite_order_sort(SpriteOrderItem *items, unsigned int count) {
+    for (unsigned int i = 1; i < count; ++i) {
+        SpriteOrderItem current = items[i];
+        unsigned int j = i;
+
+        while (j > 0 && items[j - 1].distance_sq < current.distance_sq) {
+            items[j] = items[j - 1];
+            --j;
+        }
+        items[j] = current;
+    }
+}
+
+static void sprites_paint(Render *const render, const Map *const map, const Player *const player) {
+    if (!map->sprites || map->sprites_count == 0) {
+        return;
+    }
+
+    SpriteOrderItem *order = MemAlloc(map->sprites_count * sizeof(*order));
+    if (!order) {
+        TraceLog(LOG_ERROR, "[Render] Error to allocate sprite order.");
+        return;
+    }
+
+    Vector2 camera_position = player->camera.position;
+    for (unsigned int i = 0; i < map->sprites_count; ++i) {
+        order[i] = (SpriteOrderItem){
+            .sprite = &map->sprites[i],
+            .distance_sq = sprite_distance_sq(&map->sprites[i], camera_position),
+        };
+    }
+    sprite_order_sort(order, map->sprites_count);
+
+    const RaycastCamera *camera = &player->camera;
+    float horizon_y = horizon_y_get(render, player->pitch_px);
+    for (unsigned int i = 0; i < map->sprites_count; ++i) {
+        sprite_paint_sprite(render, order[i].sprite, camera, horizon_y);
+    }
+
+    MemFree(order);
+}
+
+static void sprite_paint_sprite(Render *const render, const Sprite *const sprite,
+                                const RaycastCamera *const camera, float horizon_y) {
+    if (!render || !sprite || !camera || !sprite->visible || !sprite->atlas) {
+        return;
+    }
+
+    const AtlasTexture *atlas = sprite->atlas;
+    int segments_x = atlas->texture.width / SIRIUS_TILE_SIZE;
+    int segments_y = atlas->texture.height / SIRIUS_TILE_SIZE;
+    if (!atlas->colors || segments_x <= 0 || segments_y <= 0 || !(sprite->scale > 0.0f)) {
+        return;
+    }
+
+    const Animation *animation = sprite_get_current_animation(sprite);
+    if (!animation) {
+        return;
+    }
+
+    unsigned int frame_id = animation->frames[sprite->animator.current_frame];
+    if (frame_id >= (unsigned int)(segments_x * segments_y)) {
+        return;
+    }
+
+    int cell_x = (int)(frame_id % (unsigned int)segments_x);
+    int cell_y = (int)(frame_id / (unsigned int)segments_x);
+
+    float rel_x = sprite->position.x - camera->position.x;
+    float rel_y = sprite->position.y - camera->position.y;
+
+    float determinant =
+        camera->plane.x * camera->direction.y - camera->direction.x * camera->plane.y;
+    if (determinant == 0.0f) {
+        return;
+    }
+
+    float inv_det = 1.0f / determinant;
+    float transform_x = inv_det * (camera->direction.y * rel_x - camera->direction.x * rel_y);
+    float transform_y = inv_det * (-camera->plane.y * rel_x + camera->plane.x * rel_y);
+    if (transform_y <= 0.0f) {
+        return;
+    }
+
+    float inv_depth = 1.0f / transform_y;
+    float sprite_size = SIRIUS_VIRTUAL_WINDOW_HEIGHT * inv_depth * sprite->scale;
+    float screen_x = (SIRIUS_VIRTUAL_WINDOW_WIDTH * 0.5f) * (1.0f + transform_x * inv_depth);
+    float shift_y = sprite->offset_y * SIRIUS_VIRTUAL_WINDOW_HEIGHT * inv_depth;
+
+    float raw_start_x = screen_x - sprite_size * 0.5f;
+    float raw_start_y = horizon_y - sprite_size * 0.5f - shift_y;
+
+    int start_x = sprite_clamp_int((int)floorf(raw_start_x), 0, SIRIUS_VIRTUAL_WINDOW_WIDTH);
+    int end_x =
+        sprite_clamp_int((int)ceilf(raw_start_x + sprite_size), 0, SIRIUS_VIRTUAL_WINDOW_WIDTH);
+    int start_y = sprite_clamp_int((int)floorf(raw_start_y), 0, SIRIUS_VIRTUAL_WINDOW_HEIGHT);
+    int end_y =
+        sprite_clamp_int((int)ceilf(raw_start_y + sprite_size), 0, SIRIUS_VIRTUAL_WINDOW_HEIGHT);
+    if (start_x >= end_x || start_y >= end_y) {
+        return;
+    }
+
+    int sx_base = cell_x * SIRIUS_TILE_SIZE;
+    int sy_base = cell_y * SIRIUS_TILE_SIZE;
+    float tex_step = SIRIUS_TILE_SIZE / sprite_size;
+    float brightness = fog_brightness(transform_y);
+
+    for (int x = start_x; x < end_x; ++x) {
+        if (transform_y >= render->zbuffer[x]) {
+            continue;
+        }
+
+        int tex_x = (int)((x - raw_start_x) * tex_step);
+        int sx = sx_base + sprite_clamp_int(tex_x, 0, SIRIUS_TILE_SIZE - 1);
+
+        float v_pos = (start_y - raw_start_y) * tex_step;
+        for (int y = start_y; y < end_y; ++y) {
+            int tex_y = (int)v_pos;
+            v_pos += tex_step;
+            int sy = sy_base + sprite_clamp_int(tex_y, 0, SIRIUS_TILE_SIZE - 1);
+
+            Color color = atlas->colors[sy * atlas->texture.width + sx];
+            if (color.a == 0) {
+                continue;
+            }
+            render->buffer_color[y * SIRIUS_VIRTUAL_WINDOW_WIDTH + x] =
+                ColorBrightness(color, brightness);
+        }
+    }
 }

@@ -54,7 +54,7 @@ RayHit ray_cast(float pos_x, float pos_y, float dir_x, float dir_y, const Map *c
         }
 
         Tile tile = map->tiles[cell_y * map->width + cell_x];
-        if (tile.type == MAP_TILE_WALL) {
+        if (tile.type == TILE_WALL) {
             hit = true;
         }
     }
