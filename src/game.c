@@ -110,7 +110,9 @@ static void init_raylib(void) {
     SetTraceLogLevel(log_level);
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_VSYNC_HINT);
     InitWindow(SIRIUS_WINDOW_WIDTH, SIRIUS_WINDOW_HEIGHT, SIRIUS_WINDOW_TITLE);
+#if !defined(SIRIUS_ENABLE_CURSOR)
     DisableCursor();
+#endif
 }
 
 static void deinit_raylib(void) {
