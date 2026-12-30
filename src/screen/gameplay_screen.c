@@ -3,6 +3,11 @@
 #include "include/utils.h"
 
 // *************************************
+// Static Data declarated.
+// *************************************
+static Camera3D camera = (Camera3D){0};
+
+// *************************************
 // Static functions declarated.
 // *************************************
 static Result gameplay_screen_create(void);
@@ -50,6 +55,12 @@ static Result gameplay_screen_create(void) {
     result.data = gameplay_screen;
     result.ok = true;
 
+    camera.fovy = 60;
+    camera.position = (Vector3){0.0f, 5.0f, -3.0f};
+    camera.target = (Vector3){0.0f, 0.0f, 0.0f};
+    camera.up = (Vector3){0.0f, 1.0f, 0.0f};
+    camera.projection = CAMERA_PERSPECTIVE;
+
     return result;
 }
 
@@ -67,7 +78,10 @@ static void gameplay_screen_draw(void *ptr) {
     }
 
     // GameplayScreen *game_screen = ptr;
-    ClearBackground(ORANGE);
+    ClearBackground(SKYBLUE);
+    BeginMode3D(camera);
+    DrawGrid(10, 1.0f);
+    EndMode3D();
 }
 
 static void gameplay_screen_destroy(void *ptr) {
