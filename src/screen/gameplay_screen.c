@@ -1,5 +1,3 @@
-#include "include/map.h"
-#include "include/player.h"
 #include "include/rl/raylib.h"
 #include "include/screen.h"
 #include "include/utils.h"
@@ -47,32 +45,7 @@ static Result gameplay_screen_create(void) {
         return result;
     }
 
-    Result result_render = render_create();
-    if (!result_render.ok) {
-        MemFree(gameplay_screen);
-        return result;
-    }
-
-    Result result_map = map_create("data/maps/level_00.map");
-    if (!result_map.ok) {
-        render_destroy((Render **)&(result_render.data));
-        MemFree(gameplay_screen);
-        return result;
-    }
-
-    Result result_player =
-        player_create(((Map *)(result_map.data))->player_spawn, (Vector2){1.0f, 0.0f});
-    if (!result_player.ok) {
-        map_destroy((Map **)&(result_map.data));
-        render_destroy((Render **)&(result_render.data));
-        MemFree(gameplay_screen);
-        return result;
-    }
-
     gameplay_screen->type = SCREEN_TYPE_GAMEPLAY;
-    gameplay_screen->map = result_map.data;
-    gameplay_screen->player = result_player.data;
-    gameplay_screen->render = result_render.data;
 
     result.data = gameplay_screen;
     result.ok = true;
@@ -85,9 +58,7 @@ static void gameplay_screen_update(void *ptr) {
         return;
     }
 
-    GameplayScreen *game_screen = ptr;
-    player_update(game_screen->player, game_screen->map);
-    render_update(game_screen->render, game_screen->map, game_screen->player);
+    // GameplayScreen *game_screen = ptr;
 }
 
 static void gameplay_screen_draw(void *ptr) {
@@ -95,9 +66,8 @@ static void gameplay_screen_draw(void *ptr) {
         return;
     }
 
-    GameplayScreen *game_screen = ptr;
+    // GameplayScreen *game_screen = ptr;
     ClearBackground(ORANGE);
-    render_draw(game_screen->render);
 }
 
 static void gameplay_screen_destroy(void *ptr) {
@@ -106,15 +76,6 @@ static void gameplay_screen_destroy(void *ptr) {
     }
 
     GameplayScreen **gameplay_screen_ptr = ptr;
-    if ((*gameplay_screen_ptr)->player) {
-        player_destroy(&(*gameplay_screen_ptr)->player);
-    }
-
-    if ((*gameplay_screen_ptr)->map) {
-        map_destroy(&(*gameplay_screen_ptr)->map);
-    }
-
-    render_destroy(&(*gameplay_screen_ptr)->render);
 
     MemFree(*gameplay_screen_ptr);
     (*gameplay_screen_ptr) = nullptr;
