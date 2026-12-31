@@ -1,7 +1,7 @@
 #ifndef SIRIUS_INPUT_HANDLER_H
 #define SIRIUS_INPUT_HANDLER_H
 
-#include "include/rl/raylib.h"
+#include "include/core/rl/raylib.h"
 
 typedef enum {
     ACTION_TYPE_UNDEFINED = 0,

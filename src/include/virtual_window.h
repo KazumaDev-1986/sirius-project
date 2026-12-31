@@ -1,15 +1,15 @@
 #ifndef SIRIUS_VIRTUAL_WINDOW_H
 #define SIRIUS_VIRTUAL_WINDOW_H
 
-#include "rl/raylib.h"
-#include "utils.h"
+#include "include/core/rl/raylib.h"
 #include "screen.h"
+#include "utils.h"
 
 typedef struct {
-  RenderTexture render_texture;
-  Rectangle render_texture_rec;
-  Screen current_screen;
-  
+    RenderTexture render_texture;
+    Rectangle render_texture_rec;
+    Screen current_screen;
+
 } VirtualWindow;
 
 #if defined(__cplusplus)

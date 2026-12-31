@@ -1,6 +1,6 @@
 #include "include/config.h"
+#include "include/core/rl/raylib.h"
 #include "include/resource_manager.h"
-#include "include/rl/raylib.h"
 
 // *************************************
 // Static data declarated.

@@ -274,20 +274,6 @@ static bool close_file_section(Map *map, FileSection section, int tiles_row) {
     return true;
 }
 
-static int find_sector_index(const Map *map, int sector_id) {
-    if (!map || !map->sectors) {
-        return -1;
-    }
-
-    for (int i = 0; i < map->sectors_count; ++i) {
-        if (map->sectors[i].id == sector_id) {
-            return i;
-        }
-    }
-
-    return -1;
-}
-
 static bool validate_map_data(const Map *map) {
     if (!map) {
         fprintf(stderr, "[Map] validate_map_data received a null map.\n");
@@ -343,6 +329,20 @@ static bool validate_map_data(const Map *map) {
     return true;
 }
 
+static int find_sector_index(const Map *map, int sector_id) {
+    if (!map || !map->sectors) {
+        return -1;
+    }
+
+    for (int i = 0; i < map->sectors_count; ++i) {
+        if (map->sectors[i].id == sector_id) {
+            return i;
+        }
+    }
+
+    return -1;
+}
+
 static bool is_empty_line(const char *line) {
     if (!line) {
         return true;
@@ -394,6 +394,71 @@ static const char *file_section_name(FileSection section) {
     }
 }
 
+static bool allocate_tiles(Sector *const sector, const char *line, int y) {
+    if (!sector || !line) {
+        fprintf(stderr, "[Map] allocate_tiles received a null argument.\n");
+        return false;
+    }
+
+    if (sector->width <= 0 || sector->height <= 0) {
+        fprintf(stderr, "[Map] Invalid sector dimensions for sector id %d: width=%d, height=%d.\n",
+                sector->id, sector->width, sector->height);
+        return false;
+    }
+
+    size_t width = (size_t)sector->width;
+    size_t height = (size_t)sector->height;
+
+    if (height > SIZE_MAX / width) {
+        fprintf(stderr, "[Map] Tile buffer size overflow for sector id %d: width=%d, height=%d.\n",
+                sector->id, sector->width, sector->height);
+        return false;
+    }
+
+    size_t line_length = strlen(line);
+    if (line_length != width) {
+        fprintf(stderr,
+                "[Map] Invalid tile row length in sector id %d at row %d: expected %d, got %zu.\n",
+                sector->id, y, sector->width, line_length);
+        return false;
+    }
+
+    if (y < 0 || (size_t)y >= height) {
+        fprintf(stderr, "[Map] Tile row index %d out of range (sector id %d height %d).\n", y,
+                sector->id, sector->height);
+        return false;
+    }
+
+    size_t size = width * height;
+
+    if (!sector->tiles) {
+        char *tmp = malloc(size);
+        if (!tmp) {
+            int saved_errno = errno;
+            fprintf(stderr, "[Map] Cannot allocate %zu bytes for tiles of sector id %d: %s\n", size,
+                    sector->id, strerror(saved_errno));
+            return false;
+        }
+
+        sector->tiles = tmp;
+        memset(sector->tiles, 0, size);
+    }
+
+    for (size_t x = 0; x < width; ++x) {
+        size_t index = (size_t)y * width + x;
+        if (index >= size) {
+            fprintf(stderr,
+                    "[Map] Tile index %zu out of bounds (buffer size %zu) in sector id %d.\n",
+                    index, size, sector->id);
+            return false;
+        }
+
+        sector->tiles[index] = line[x];
+    }
+
+    return true;
+}
+
 static bool parse_key_value(KeyValuePair *pair, const char *line) {
     if (!pair || !line) {
         fprintf(stderr, "[Map] parse_key_value received a null argument.\n");
@@ -425,6 +490,118 @@ static bool parse_key_value(KeyValuePair *pair, const char *line) {
     memcpy(pair->value, separator + 1, value_length);
     pair->value[value_length] = '\0';
 
+    return true;
+}
+
+static bool text_to_float(const char *text, float *field) {
+    if (!text || !field) {
+        fprintf(stderr, "[Map] text_to_float received a null argument.\n");
+        return false;
+    }
+
+    errno = 0;
+    char *end = NULL;
+    float value = strtof(text, &end);
+
+    if (end == text) {
+        fprintf(stderr, "[Map] Invalid float value (no numeric value): '%s'\n", text);
+        return false;
+    }
+    if (errno == ERANGE) {
+        fprintf(stderr, "[Map] Float value out of range: '%s'\n", text);
+        return false;
+    }
+    if (*end != '\0') {
+        fprintf(stderr, "[Map] Invalid float value (trailing text '%s' in '%s')\n", end, text);
+        return false;
+    }
+    if (!isfinite(value)) {
+        fprintf(stderr, "[Map] Float value is not finite (nan/inf): '%s'\n", text);
+        return false;
+    }
+
+    *field = value;
+    return true;
+}
+
+static bool text_to_int(const char *text, int *field) {
+    if (!text || !field) {
+        fprintf(stderr, "[Map] text_to_int received a null argument.\n");
+        return false;
+    }
+
+    errno = 0;
+    char *end = NULL;
+    long value = strtol(text, &end, 10);
+
+    if (end == text) {
+        fprintf(stderr, "[Map] Invalid integer value (no numeric value): '%s'\n", text);
+        return false;
+    }
+    if (errno == ERANGE) {
+        fprintf(stderr, "[Map] Integer value out of range of long: '%s'\n", text);
+        return false;
+    }
+    if (*end != '\0') {
+        fprintf(stderr, "[Map] Invalid integer value (trailing text '%s' in '%s')\n", end, text);
+        return false;
+    }
+
+    if (value < INT_MIN || value > INT_MAX) {
+        fprintf(stderr, "[Map] Integer value out of range of int (%ld): '%s'\n", value, text);
+        return false;
+    }
+
+    *field = (int)value;
+    return true;
+}
+
+static bool copy_text(const char *src, char *dest, size_t dest_size) {
+    if (!src || !dest || dest_size == 0) {
+        fprintf(stderr, "[Map] copy_text received an invalid argument.\n");
+        return false;
+    }
+
+    size_t length = strlen(src);
+    if (length >= dest_size) {
+        fprintf(stderr, "[Map] Text too long: %zu characters for a %zu-byte buffer.\n", length,
+                dest_size);
+        return false;
+    }
+
+    memcpy(dest, src, length + 1);
+
+    return true;
+}
+
+static bool append_sector(Sector **sectors_ptr, int *count) {
+    if (!sectors_ptr || !count) {
+        fprintf(stderr, "[Map] append_sector received a null argument.\n");
+        return false;
+    }
+
+    if (*count < 0) {
+        fprintf(stderr, "[Map] Invalid negative sector count: %d.\n", *count);
+        return false;
+    }
+
+    size_t new_count = (size_t)*count + 1;
+    if (new_count > SIZE_MAX / sizeof(Sector)) {
+        fprintf(stderr, "[Map] Sector array size overflow (count=%d).\n", *count);
+        return false;
+    }
+
+    Sector *tmp = realloc(*sectors_ptr, sizeof(Sector) * new_count);
+    if (!tmp) {
+        int saved_errno = errno;
+        fprintf(stderr, "[Map] Cannot grow sectors array to %zu sectors: %s\n", new_count,
+                strerror(saved_errno));
+        return false;
+    }
+
+    *sectors_ptr = tmp;
+    (*sectors_ptr)[*count] = (Sector){0};
+    ++(*count);
     return true;
 }
 
@@ -494,181 +671,4 @@ static bool save_field_sector(Sector *const sector, KeyValuePair *pair) {
 
     fprintf(stderr, "[Map] Unknown key in [SECTOR]: '%s'\n", pair->key);
     return false;
-}
-
-static bool append_sector(Sector **sectors_ptr, int *count) {
-    if (!sectors_ptr || !count) {
-        fprintf(stderr, "[Map] append_sector received a null argument.\n");
-        return false;
-    }
-
-    if (*count < 0) {
-        fprintf(stderr, "[Map] Invalid negative sector count: %d.\n", *count);
-        return false;
-    }
-
-    size_t new_count = (size_t)*count + 1;
-    if (new_count > SIZE_MAX / sizeof(Sector)) {
-        fprintf(stderr, "[Map] Sector array size overflow (count=%d).\n", *count);
-        return false;
-    }
-
-    Sector *tmp = realloc(*sectors_ptr, sizeof(Sector) * new_count);
-    if (!tmp) {
-        int saved_errno = errno;
-        fprintf(stderr, "[Map] Cannot grow sectors array to %zu sectors: %s\n", new_count,
-                strerror(saved_errno));
-        return false;
-    }
-
-    *sectors_ptr = tmp;
-    (*sectors_ptr)[*count] = (Sector){0};
-    ++(*count);
-    return true;
-}
-
-static bool allocate_tiles(Sector *const sector, const char *line, int y) {
-    if (!sector || !line) {
-        fprintf(stderr, "[Map] allocate_tiles received a null argument.\n");
-        return false;
-    }
-
-    if (sector->width <= 0 || sector->height <= 0) {
-        fprintf(stderr, "[Map] Invalid sector dimensions for sector id %d: width=%d, height=%d.\n",
-                sector->id, sector->width, sector->height);
-        return false;
-    }
-
-    size_t width = (size_t)sector->width;
-    size_t height = (size_t)sector->height;
-
-    if (height > SIZE_MAX / width) {
-        fprintf(stderr, "[Map] Tile buffer size overflow for sector id %d: width=%d, height=%d.\n",
-                sector->id, sector->width, sector->height);
-        return false;
-    }
-
-    size_t line_length = strlen(line);
-    if (line_length != width) {
-        fprintf(stderr,
-                "[Map] Invalid tile row length in sector id %d at row %d: expected %d, got %zu.\n",
-                sector->id, y, sector->width, line_length);
-        return false;
-    }
-
-    if (y < 0 || (size_t)y >= height) {
-        fprintf(stderr, "[Map] Tile row index %d out of range (sector id %d height %d).\n", y,
-                sector->id, sector->height);
-        return false;
-    }
-
-    size_t size = width * height;
-
-    if (!sector->tiles) {
-        char *tmp = malloc(size);
-        if (!tmp) {
-            int saved_errno = errno;
-            fprintf(stderr, "[Map] Cannot allocate %zu bytes for tiles of sector id %d: %s\n", size,
-                    sector->id, strerror(saved_errno));
-            return false;
-        }
-
-        sector->tiles = tmp;
-        memset(sector->tiles, 0, size);
-    }
-
-    for (size_t x = 0; x < width; ++x) {
-        size_t index = (size_t)y * width + x;
-        if (index >= size) {
-            fprintf(stderr,
-                    "[Map] Tile index %zu out of bounds (buffer size %zu) in sector id %d.\n",
-                    index, size, sector->id);
-            return false;
-        }
-
-        sector->tiles[index] = line[x];
-    }
-
-    return true;
-}
-
-static bool text_to_float(const char *text, float *field) {
-    if (!text || !field) {
-        fprintf(stderr, "[Map] text_to_float received a null argument.\n");
-        return false;
-    }
-
-    errno = 0;
-    char *end = NULL;
-    float value = strtof(text, &end);
-
-    if (end == text) {
-        fprintf(stderr, "[Map] Invalid float value (no numeric value): '%s'\n", text);
-        return false;
-    }
-    if (errno == ERANGE) {
-        fprintf(stderr, "[Map] Float value out of range: '%s'\n", text);
-        return false;
-    }
-    if (*end != '\0') {
-        fprintf(stderr, "[Map] Invalid float value (trailing text '%s' in '%s')\n", end, text);
-        return false;
-    }
-    if (!isfinite(value)) {
-        fprintf(stderr, "[Map] Float value is not finite (nan/inf): '%s'\n", text);
-        return false;
-    }
-
-    *field = value;
-    return true;
-}
-
-static bool copy_text(const char *src, char *dest, size_t dest_size) {
-    if (!src || !dest || dest_size == 0) {
-        fprintf(stderr, "[Map] copy_text received an invalid argument.\n");
-        return false;
-    }
-
-    size_t length = strlen(src);
-    if (length >= dest_size) {
-        fprintf(stderr, "[Map] Text too long: %zu characters for a %zu-byte buffer.\n", length,
-                dest_size);
-        return false;
-    }
-
-    memcpy(dest, src, length + 1);
-
-    return true;
-}
-
-static bool text_to_int(const char *text, int *field) {
-    if (!text || !field) {
-        fprintf(stderr, "[Map] text_to_int received a null argument.\n");
-        return false;
-    }
-
-    errno = 0;
-    char *end = NULL;
-    long value = strtol(text, &end, 10);
-
-    if (end == text) {
-        fprintf(stderr, "[Map] Invalid integer value (no numeric value): '%s'\n", text);
-        return false;
-    }
-    if (errno == ERANGE) {
-        fprintf(stderr, "[Map] Integer value out of range of long: '%s'\n", text);
-        return false;
-    }
-    if (*end != '\0') {
-        fprintf(stderr, "[Map] Invalid integer value (trailing text '%s' in '%s')\n", end, text);
-        return false;
-    }
-
-    if (value < INT_MIN || value > INT_MAX) {
-        fprintf(stderr, "[Map] Integer value out of range of int (%ld): '%s'\n", value, text);
-        return false;
-    }
-
-    *field = (int)value;
-    return true;
 }

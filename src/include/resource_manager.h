@@ -1,7 +1,7 @@
 #ifndef SIRIUS_RESOURCE_MANAGER_H
 #define SIRIUS_RESOURCE_MANAGER_H
 
-#include "include/rl/raylib.h"
+#include "include/core/rl/raylib.h"
 
 typedef enum {
     ATLAS_TEXTURE_WALL,
@@ -15,7 +15,7 @@ typedef struct {
     Texture texture;
     Color *colors;
     AtlasTextureType type;
-    
+
 } AtlasTexture;
 
 typedef struct {
@@ -23,7 +23,7 @@ typedef struct {
     AtlasTexture floors;
     AtlasTexture props;
     AtlasTexture ceilings;
-    
+
 } ResourceManager;
 
 #if defined(__cplusplus)

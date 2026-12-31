@@ -1,5 +1,5 @@
 #include "include/config.h"
-#include "include/rl/raylib.h"
+#include "include/core/rl/raylib.h"
 #include "include/screen.h"
 #include "include/utils.h"
 #include "include/virtual_window.h"

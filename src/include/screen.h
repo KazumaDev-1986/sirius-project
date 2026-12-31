@@ -1,6 +1,8 @@
 #ifndef SIRIUS_SCREEN_H
 #define SIRIUS_SCREEN_H
 
+#include "include/core/map_loader.h"
+
 typedef enum {
     SCREEN_TYPE_UNDEFINED,
     SCREEN_TYPE_MENU,
@@ -28,6 +30,7 @@ typedef struct {
 
 typedef struct {
     ScreenType type;
+    Map *map;
 
 } GameplayScreen;
 

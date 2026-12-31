@@ -1,5 +1,5 @@
+#include "include/core/rl/raylib.h"
 #include "include/input_handler.h"
-#include "include/rl/raylib.h"
 #include <string.h>
 
 // *************************************

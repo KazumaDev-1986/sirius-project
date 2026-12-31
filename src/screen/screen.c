@@ -2,7 +2,7 @@
 #include "include/screen.h"
 
 #if defined(SIRIUS_DEBUG)
-#include "include/rl/raylib.h"
+#include "include/core/rl/raylib.h"
 #endif
 
 // *************************************

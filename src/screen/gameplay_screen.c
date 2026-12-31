@@ -1,4 +1,6 @@
-#include "include/rl/raylib.h"
+#include "include/core/map_loader.h"
+#include "include/core/map_renderer.h"
+#include "include/core/rl/raylib.h"
 #include "include/screen.h"
 #include "include/utils.h"
 
@@ -32,6 +34,7 @@ void gameplay_screen_init(Screen *const screen) {
         screen->data = result.data;
         screen->vtable = &gameplay_screen_vtable;
 
+        DisableCursor();
 #if defined(SIRIUS_DEBUG)
         TraceLog(LOG_DEBUG, "[GameplayScreen] GameplayScreen pointer created successfully.");
 #endif
@@ -50,7 +53,16 @@ static Result gameplay_screen_create(void) {
         return result;
     }
 
+    const char *path_file = "data/maps/level_0.map";
+    Map *map = map_load(path_file);
+    if (!map) {
+        TraceLog(LOG_ERROR, "[GameplayScreen] Error to create map %s.", path_file);
+        gameplay_screen_destroy(&gameplay_screen);
+        return result;
+    }
+
     gameplay_screen->type = SCREEN_TYPE_GAMEPLAY;
+    gameplay_screen->map = map;
 
     result.data = gameplay_screen;
     result.ok = true;
@@ -70,6 +82,8 @@ static void gameplay_screen_update(void *ptr) {
     }
 
     // GameplayScreen *game_screen = ptr;
+
+    UpdateCamera(&camera, CAMERA_FREE);
 }
 
 static void gameplay_screen_draw(void *ptr) {
@@ -77,10 +91,11 @@ static void gameplay_screen_draw(void *ptr) {
         return;
     }
 
-    // GameplayScreen *game_screen = ptr;
+    GameplayScreen *game_screen = ptr;
     ClearBackground(SKYBLUE);
     BeginMode3D(camera);
     DrawGrid(10, 1.0f);
+    map_renderer(game_screen->map);
     EndMode3D();
 }
 
@@ -91,8 +106,15 @@ static void gameplay_screen_destroy(void *ptr) {
 
     GameplayScreen **gameplay_screen_ptr = ptr;
 
+    if ((*gameplay_screen_ptr)->map) {
+        map_unload(&(*gameplay_screen_ptr)->map);
+        (*gameplay_screen_ptr)->map = nullptr;
+    }
+
     MemFree(*gameplay_screen_ptr);
     (*gameplay_screen_ptr) = nullptr;
+
+    EnableCursor();
 
 #if defined(SIRIUS_DEBUG)
     TraceLog(LOG_DEBUG, "[GameplayScreen] GameplayScreen pointer destroyed successfully.");
