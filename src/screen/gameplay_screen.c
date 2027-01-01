@@ -102,7 +102,7 @@ static void gameplay_screen_draw(void *ptr) {
     GameplayScreen *game_screen = ptr;
     ClearBackground(SKYBLUE);
     BeginMode3D(camera);
-    DrawGrid(20, 1.0f);
+    DrawGrid(10, 1.0f);
     map_renderer_draw(game_screen->map_renderer);
     EndMode3D();
 }

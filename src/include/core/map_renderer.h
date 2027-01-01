@@ -4,18 +4,20 @@
 #include "include/core/map_loader.h"
 #include "include/core/rl/raylib.h"
 
-#define CORE_MAX_MODELS_SIZE 10
+#define CORE_MAX_MODEL_SIZE 10
+#define CORE_MAX_SECTOR_MODEL_SIZE 10
 
 typedef struct {
-  Model model;
+  Model model[CORE_MAX_MODEL_SIZE];
+  unsigned int model_count;
   Vector3 position;
   float scale;
   
-} ModelData;
+}SectorModel;
 
 typedef struct {
-  ModelData data[CORE_MAX_MODELS_SIZE];
-  unsigned int count;
+  SectorModel sector[CORE_MAX_SECTOR_MODEL_SIZE];
+  unsigned int sector_count;
   
 } MapRenderer;
 

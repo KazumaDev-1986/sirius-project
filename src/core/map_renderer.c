@@ -2,14 +2,25 @@
 #include "include/core/rl/raylib.h"
 
 // *************************************
+// Static data declarated.
+// *************************************
+static Texture floor_texture; // TODO: Remove
+static Texture wall_texture;  // TODO: Remove
+
+// *************************************
 // Static functions declarated.
 // *************************************
+static bool is_floor(const char *const tiles, int width, int height, int x, int y);
 static bool create_sectors(MapRenderer *const renderer, const Map *const map);
 static bool create_sector(MapRenderer *const renderer, const Sector *const sector);
 
+static void push_face(Mesh *const mesh, int *v_count, int *i_count, Vector3 v0, Vector3 v1,
+                      Vector3 v2, Vector3 v3, Vector3 normal);
+
 static void models_draw(const MapRenderer *const renderer);
 
-static Mesh generate_floor(int width, int height);
+static Mesh generate_floor(const char *const tiles, int width, int height);
+static Mesh generate_wall(const Sector *const sector);
 
 // *************************************
 // Public functions implemented.
@@ -21,6 +32,14 @@ MapRenderer *map_renderer_load(const Map *const map) {
         return renderer;
     }
     *renderer = (MapRenderer){0};
+
+    Image floor_img = GenImageChecked(64, 64, 32, 32, GRAY, DARKGRAY);
+    floor_texture = LoadTextureFromImage(floor_img);
+    UnloadImage(floor_img);
+
+    Image wall_img = GenImageChecked(64, 64, 32, 32, GRAY, ORANGE);
+    wall_texture = LoadTextureFromImage(wall_img);
+    UnloadImage(wall_img);
 
     bool has_error = !create_sectors(renderer, map);
     if (has_error) {
@@ -41,9 +60,15 @@ void map_renderer_unload(MapRenderer **renderer_ptr) {
         return;
     }
 
-    for (unsigned int i = 0; i < (*renderer_ptr)->count; ++i) {
-        UnloadModel((*renderer_ptr)->data[i].model);
+    for (unsigned int i = 0; i < (*renderer_ptr)->sector_count; ++i) {
+        SectorModel *sector_model = &(*renderer_ptr)->sector[i];
+        for (unsigned int j = 0; j < sector_model->model_count; ++j) {
+            UnloadModel(sector_model->model[j]);
+        }
     }
+
+    UnloadTexture(floor_texture);
+    UnloadTexture(wall_texture);
 
     MemFree(*renderer_ptr);
     *renderer_ptr = nullptr;
@@ -52,11 +77,21 @@ void map_renderer_unload(MapRenderer **renderer_ptr) {
 // *************************************
 // Static functions implemented.
 // *************************************
+static bool is_floor(const char *const tiles, int width, int height, int x, int y) {
+    if ((x < 0 || x >= width) || (y < 0 || y >= height)) {
+        return false;
+    }
+
+    return tiles[y * width + x] == '.';
+}
+
 static void models_draw(const MapRenderer *const renderer) {
-    for (unsigned int i = 0; i < renderer->count; ++i) {
-        const ModelData *const data = &renderer->data[i];
-        DrawModel(data->model, data->position, data->scale, WHITE);
-        DrawModelWires(data->model, data->position, data->scale, DARKGRAY);
+    for (unsigned int i = 0; i < renderer->sector_count; ++i) {
+        const SectorModel *const sector_model = &renderer->sector[i];
+
+        for (unsigned int j = 0; j < sector_model->model_count; ++j) {
+            DrawModel(sector_model->model[j], sector_model->position, sector_model->scale, WHITE);
+        }
     }
 }
 
@@ -68,61 +103,101 @@ static bool create_sectors(MapRenderer *const renderer, const Map *const map) {
         if (!created) {
             return false;
         }
+        ++renderer->sector_count;
     }
 
     return true;
 }
 
 static bool create_sector(MapRenderer *const renderer, const Sector *const sector) {
-    if (renderer->count >= CORE_MAX_MODELS_SIZE) {
+    if (renderer->sector_count >= CORE_MAX_SECTOR_MODEL_SIZE) {
         TraceLog(LOG_ERROR, "[MapRenderer] Error to create sector by size limit.");
         return false;
     }
 
-    unsigned int index = renderer->count;
-    Mesh mesh_floor = generate_floor(sector->width, sector->height);
+    unsigned int sector_index = renderer->sector_count;
+    // INFO: Create floor
+    SectorModel *const sector_model = &renderer->sector[sector_index];
+    int model_index = sector_model->model_count;
+    if (model_index >= CORE_MAX_MODEL_SIZE) {
+        return false;
+    }
 
-    renderer->data[index].model = LoadModelFromMesh(mesh_floor);
-    renderer->data[index].position = (Vector3){
+    Mesh floor_mesh = generate_floor(sector->tiles, sector->width, sector->height);
+    if (!floor_mesh.vertices) {
+        return false;
+    }
+
+    Model floor_model = LoadModelFromMesh(floor_mesh);
+    sector_model->model[model_index] = floor_model;
+    sector_model->model[model_index].materials[0].maps[MATERIAL_MAP_DIFFUSE].texture =
+        floor_texture;
+    ++sector_model->model_count;
+
+    // INFO: Create walls.
+    model_index = sector_model->model_count;
+    if (model_index >= CORE_MAX_MODEL_SIZE) {
+        return false;
+    }
+    Mesh wall_mesh = generate_wall(sector);
+    if (!wall_mesh.vertices) {
+        return false;
+    }
+    Model wall_model = LoadModelFromMesh(wall_mesh);
+    sector_model->model[model_index] = wall_model;
+    sector_model->model[model_index].materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = wall_texture;
+    ++sector_model->model_count;
+
+    // ---
+    renderer->sector[sector_index].position = (Vector3){
         .x = sector->x,
         .y = sector->floor,
         .z = sector->z,
     };
-    renderer->data[index].scale = 1.0f;
-
-    ++renderer->count;
+    renderer->sector[sector_index].scale = 1.0f;
 
     return true;
 }
 
-static Mesh generate_floor(int width, int height) {
+static Mesh generate_floor(const char *const tiles, int width, int height) {
     Mesh mesh = {};
 
     mesh.vertexCount = (width + 1) * (height + 1);
     mesh.triangleCount = width * height * 2;
 
     mesh.vertices = MemAlloc(sizeof(*mesh.vertices) * mesh.vertexCount * 3);
-    mesh.indices = MemAlloc(sizeof(*mesh.indices) * mesh.triangleCount * 3);
+    mesh.normals = MemAlloc(sizeof(*mesh.normals) * mesh.vertexCount * 3);
+    mesh.texcoords = MemAlloc(sizeof(*mesh.texcoords) * mesh.vertexCount * 2);
 
-    float half_w = width / 2.0f;
-    float half_h = height / 2.0f;
+    mesh.indices = MemAlloc(sizeof(*mesh.indices) * mesh.triangleCount * 3);
 
     for (int i = 0; i <= height; ++i) {
         for (int j = 0; j <= width; ++j) {
             int index = i * (width + 1) + j;
 
-            float px = -half_w + j;
-            float pz = -half_h + i;
+            float px = j;
+            float pz = i;
 
             mesh.vertices[index * 3 + 0] = px;
             mesh.vertices[index * 3 + 1] = 0.0f;
             mesh.vertices[index * 3 + 2] = pz;
+
+            mesh.normals[index * 3 + 0] = 0.0f;
+            mesh.normals[index * 3 + 1] = 1.0f;
+            mesh.normals[index * 3 + 2] = 0.0f;
+
+            mesh.texcoords[index * 2 + 0] = j;
+            mesh.texcoords[index * 2 + 1] = i;
         }
     }
 
     int index_count = 0;
-    for (int i = 0; i < width; ++i) {
-        for (int j = 0; j < height; ++j) {
+    for (int i = 0; i < height; ++i) {
+        for (int j = 0; j < width; ++j) {
+            if (!is_floor(tiles, width, height, j, i)) {
+                continue;
+            }
+
             int top_left = i * (width + 1) + j;
             int top_right = top_left + 1;
             int bottom_left = (i + 1) * (width + 1) + j;
@@ -135,6 +210,137 @@ static Mesh generate_floor(int width, int height) {
             mesh.indices[index_count++] = top_left;
             mesh.indices[index_count++] = bottom_left;
             mesh.indices[index_count++] = bottom_right;
+        }
+    }
+
+    UploadMesh(&mesh, false);
+    return mesh;
+}
+
+static void push_face(Mesh *const mesh, int *v_count, int *i_count, Vector3 v0, Vector3 v1,
+                      Vector3 v2, Vector3 v3, Vector3 normal) {
+    int base = *v_count;
+    Vector3 vec[4] = {v0, v1, v2, v3};
+
+    Vector2 uv[4] = {
+        {0.0f, 1.0f},
+        {1.0f, 1.0f},
+        {1.0f, 0.0f},
+        {0.0f, 0.0f},
+    };
+
+    for (int k = 0; k < 4; ++k) {
+        int vi = (base + k) * 3;
+        int ti = (base + k) * 2;
+
+        mesh->vertices[vi + 0] = vec[k].x;
+        mesh->vertices[vi + 1] = vec[k].y;
+        mesh->vertices[vi + 2] = vec[k].z;
+
+        mesh->normals[vi + 0] = normal.x;
+        mesh->normals[vi + 1] = normal.y;
+        mesh->normals[vi + 2] = normal.z;
+
+        mesh->texcoords[ti + 0] = uv[k].x;
+        mesh->texcoords[ti + 1] = uv[k].y;
+    }
+
+    mesh->indices[(*i_count)++] = (unsigned short)base + 0;
+    mesh->indices[(*i_count)++] = (unsigned short)base + 1;
+    mesh->indices[(*i_count)++] = (unsigned short)base + 2;
+
+    mesh->indices[(*i_count)++] = (unsigned short)base + 0;
+    mesh->indices[(*i_count)++] = (unsigned short)base + 2;
+    mesh->indices[(*i_count)++] = (unsigned short)base + 3;
+
+    *v_count += 4;
+}
+
+static Mesh generate_wall(const Sector *const sector) {
+    Mesh mesh = {0};
+
+    int face_count = 0;
+
+    for (int i = 0; i < sector->height; ++i) {
+        for (int j = 0; j < sector->width; ++j) {
+            if (sector->tiles[i * sector->width + j] != '#') {
+                continue;
+            }
+
+            if (is_floor(sector->tiles, sector->width, sector->width, j, i - 1)) {
+                ++face_count;
+            }
+            if (is_floor(sector->tiles, sector->width, sector->width, j, i + 1)) {
+                ++face_count;
+            }
+            if (is_floor(sector->tiles, sector->width, sector->width, j - 1, i)) {
+                ++face_count;
+            }
+            if (is_floor(sector->tiles, sector->width, sector->width, j + 1, i)) {
+                ++face_count;
+            }
+            ++face_count;
+        }
+    }
+
+    if (face_count == 0) {
+        return mesh;
+    }
+
+    mesh.vertexCount = face_count * 4;
+    mesh.triangleCount = face_count * 2;
+
+    mesh.vertices = MemAlloc(sizeof(*mesh.vertices) * mesh.vertexCount * 3);
+    mesh.normals = MemAlloc(sizeof(*mesh.normals) * mesh.vertexCount * 3);
+    mesh.texcoords = MemAlloc(sizeof(*mesh.texcoords) * mesh.vertexCount * 2);
+    mesh.indices = MemAlloc(sizeof(*mesh.indices) * mesh.triangleCount * 3);
+
+    int v_count = 0;
+    int i_count = 0;
+
+    for (int i = 0; i < sector->height; ++i) {
+        for (int j = 0; j < sector->width; ++j) {
+            if (sector->tiles[i * sector->width + j] != '#') {
+                continue;
+            }
+
+            float x0 = j;
+            float x1 = x0 + 1.0f;
+            float z0 = i;
+            float z1 = z0 + 1.0f;
+            float y0 = sector->floor;
+            float y1 = sector->ceiling;
+
+            // North (-Z)
+            if (is_floor(sector->tiles, sector->width, sector->height, j, i - 1)) {
+                push_face(&mesh, &v_count, &i_count, (Vector3){x1, y0, z0}, (Vector3){x0, y0, z0},
+                          (Vector3){x0, y1, z0}, (Vector3){x1, y1, z0},
+                          (Vector3){0.0f, 0.0f, -1.0f});
+            }
+
+            // South (+Z)
+            if (is_floor(sector->tiles, sector->width, sector->height, j, i + 1)) {
+                push_face(&mesh, &v_count, &i_count, (Vector3){x0, y0, z1}, (Vector3){x1, y0, z1},
+                          (Vector3){x1, y1, z1}, (Vector3){x0, y1, z1},
+                          (Vector3){0.0f, 0.0f, 1.0f});
+            }
+
+            // East (-X)
+            if (is_floor(sector->tiles, sector->width, sector->height, j - 1, i)) {
+                push_face(&mesh, &v_count, &i_count, (Vector3){x0, y0, z0}, (Vector3){x0, y0, z1},
+                          (Vector3){x0, y1, z1}, (Vector3){x0, y1, z0},
+                          (Vector3){-1.0f, 0.0f, 0.0f});
+            }
+
+            // West (+X)
+            if (is_floor(sector->tiles, sector->width, sector->height, j + 1, i)) {
+                push_face(&mesh, &v_count, &i_count, (Vector3){x1, y0, z1}, (Vector3){x1, y0, z0},
+                          (Vector3){x1, y1, z0}, (Vector3){x1, y1, z1},
+                          (Vector3){1.0f, 0.0f, 0.0f});
+            }
+
+            push_face(&mesh, &v_count, &i_count, (Vector3){x0, y1, z1}, (Vector3){x1, y1, z1},
+                      (Vector3){x1, y1, z0}, (Vector3){x0, y1, z0}, (Vector3){0.0f, 1.0f, 0.0f});
         }
     }
 
