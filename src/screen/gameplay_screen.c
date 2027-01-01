@@ -61,14 +61,22 @@ static Result gameplay_screen_create(void) {
         return result;
     }
 
+    MapRenderer *map_renderer = map_renderer_load(map);
+    if (!map_renderer) {
+        TraceLog(LOG_ERROR, "[GameplayScreen] Error to create map_renderer.");
+        gameplay_screen_destroy(&gameplay_screen);
+        return result;
+    }
+
     gameplay_screen->type = SCREEN_TYPE_GAMEPLAY;
     gameplay_screen->map = map;
+    gameplay_screen->map_renderer = map_renderer;
 
     result.data = gameplay_screen;
     result.ok = true;
 
     camera.fovy = 60;
-    camera.position = (Vector3){0.0f, 5.0f, -3.0f};
+    camera.position = (Vector3){0.0f, 5.0f, 3.0f};
     camera.target = (Vector3){0.0f, 0.0f, 0.0f};
     camera.up = (Vector3){0.0f, 1.0f, 0.0f};
     camera.projection = CAMERA_PERSPECTIVE;
@@ -94,8 +102,8 @@ static void gameplay_screen_draw(void *ptr) {
     GameplayScreen *game_screen = ptr;
     ClearBackground(SKYBLUE);
     BeginMode3D(camera);
-    DrawGrid(10, 1.0f);
-    map_renderer(game_screen->map);
+    DrawGrid(20, 1.0f);
+    map_renderer_draw(game_screen->map_renderer);
     EndMode3D();
 }
 
@@ -109,6 +117,11 @@ static void gameplay_screen_destroy(void *ptr) {
     if ((*gameplay_screen_ptr)->map) {
         map_unload(&(*gameplay_screen_ptr)->map);
         (*gameplay_screen_ptr)->map = nullptr;
+    }
+
+    if ((*gameplay_screen_ptr)->map_renderer) {
+        map_renderer_unload(&(*gameplay_screen_ptr)->map_renderer);
+        (*gameplay_screen_ptr)->map_renderer = nullptr;
     }
 
     MemFree(*gameplay_screen_ptr);

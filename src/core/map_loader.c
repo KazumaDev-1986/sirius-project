@@ -1,4 +1,5 @@
 #include "include/core/map_loader.h"
+#include "include/core/rl/raylib.h"
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
@@ -64,7 +65,7 @@ Map *map_load(const char *file_path) {
 
     read_file(&map, file_path);
     if (!map) {
-        fprintf(stderr, "[Map] Could not load map '%s'.\n", file_path ? file_path : "(null)");
+        TraceLog(LOG_ERROR, "[Map] Could not load map '%s'.", file_path ? file_path : "(null)");
     }
 
     return map;
@@ -97,22 +98,24 @@ void map_unload(Map **map_ptr) {
 // *************************************
 static void read_file(Map **map_ptr, const char *file_path) {
     if (!map_ptr || !file_path || !*file_path) {
-        fprintf(stderr, "[Map] read_file received an invalid file path or null map_ptr.\n");
+        TraceLog(LOG_ERROR, "[Map] read_file received an invalid file path or null map_ptr.");
         return;
     }
 
     FILE *file = fopen(file_path, "r");
     if (!file) {
         int saved_errno = errno;
-        fprintf(stderr, "[Map] Cannot open map file '%s': %s\n", file_path, strerror(saved_errno));
+        TraceLog(LOG_ERROR, "[Map] Cannot open map file '%s': %s.", file_path,
+                strerror(saved_errno));
         return;
     }
 
     *(map_ptr) = malloc(sizeof(**map_ptr));
     if (!(*map_ptr)) {
         int saved_errno = errno;
-        fprintf(stderr, "[Map] Cannot allocate Map (%zu bytes) for '%s': %s\n", sizeof(**map_ptr),
-                file_path, strerror(saved_errno));
+        TraceLog(LOG_ERROR,
+                "[Map] Cannot allocate Map (%zu bytes) for '%s': %s.",
+                sizeof(**map_ptr), file_path, strerror(saved_errno));
         fclose(file);
         (*map_ptr) = NULL;
         return;
@@ -144,21 +147,21 @@ static void read_file(Map **map_ptr, const char *file_path) {
             tiles_row = 0;
 
             if (current_section == FILE_SECTION_UNDEFINED) {
-                fprintf(stderr, "[Map] Unknown section header at line %zu in '%s': '%s'\n",
+                TraceLog(LOG_ERROR, "[Map] Unknown section header at line %zu in '%s': '%s'.",
                         line_number, file_path, line);
             } else if (current_section == FILE_SECTION_SECTOR) {
                 has_error = !append_sector(&(*map_ptr)->sectors, &(*map_ptr)->sectors_count);
             } else if (current_section == FILE_SECTION_SECTOR_TILES) {
                 if ((*map_ptr)->sectors_count <= 0) {
-                    fprintf(stderr,
-                            "[Map] TILES= block without a preceding [SECTOR] at line %zu.\n",
+                    TraceLog(LOG_ERROR,
+                            "[Map] TILES= block without a preceding [SECTOR] at line %zu.",
                             line_number);
                     has_error = true;
                 } else {
                     Sector *sector = &(*map_ptr)->sectors[(*map_ptr)->sectors_count - 1];
                     if (sector->tiles != NULL) {
-                        fprintf(stderr,
-                                "[Map] Duplicate TILES block for sector id %d at line %zu.\n",
+                        TraceLog(LOG_ERROR,
+                                "[Map] Duplicate TILES block for sector id %d at line %zu.",
                                 sector->id, line_number);
                         has_error = true;
                     }
@@ -171,7 +174,8 @@ static void read_file(Map **map_ptr, const char *file_path) {
         if (current_section == FILE_SECTION_SECTOR_TILES) {
             int index = (*map_ptr)->sectors_count - 1;
             if (index < 0) {
-                fprintf(stderr, "[Map] Tile row found without an open sector at line %zu: '%s'\n",
+                TraceLog(LOG_ERROR,
+                        "[Map] Tile row found without an open sector at line %zu: '%s'.",
                         line_number, line);
                 has_error = true;
                 continue;
@@ -200,8 +204,8 @@ static void read_file(Map **map_ptr, const char *file_path) {
             case FILE_SECTION_SECTOR: {
                 int index = (*map_ptr)->sectors_count - 1;
                 if (index < 0) {
-                    fprintf(stderr,
-                            "[Map] Sector field without an open sector at line %zu (key '%s').\n",
+                    TraceLog(LOG_ERROR,
+                            "[Map] Sector field without an open sector at line %zu (key '%s').",
                             line_number, pair.key);
                     has_error = true;
                     break;
@@ -211,13 +215,15 @@ static void read_file(Map **map_ptr, const char *file_path) {
                 break;
             }
             default:
-                fprintf(stderr, "[Map] Ignoring key outside a known section at line %zu: '%s'\n",
+                TraceLog(LOG_WARNING,
+                        "[Map] Ignoring key outside a known section at line %zu: '%s'.",
                         line_number, pair.key);
                 break;
         }
 
         if (!field_ok) {
-            fprintf(stderr, "[Map] Invalid field at line %zu in [%s]: key='%s', value='%s'\n",
+            TraceLog(LOG_ERROR,
+                    "[Map] Invalid field at line %zu in [%s]: key='%s', value='%s'.",
                     line_number, file_section_name(current_section), pair.key, pair.value);
             has_error = true;
         }
@@ -232,40 +238,39 @@ static void read_file(Map **map_ptr, const char *file_path) {
         has_error = !validate_map_data(*map_ptr);
     }
     if (!has_error && ferror(file)) {
-        fprintf(stderr, "[Map] File read error in '%s' near line %zu.\n", file_path,
+        TraceLog(LOG_ERROR, "[Map] File read error in '%s' near line %zu.", file_path,
                 line_number + 1);
         has_error = true;
     }
 
     if (fclose(file) != 0) {
-        fprintf(stderr, "[Map] Error closing file '%s'.\n", file_path);
+        TraceLog(LOG_ERROR, "[Map] Error closing file '%s'.", file_path);
         has_error = true;
     }
 
     if (has_error) {
-        fprintf(
-            stderr,
-            "[Map] Map loading aborted for '%s' at line %zu (section %s). Partial data freed.\n",
-            file_path, line_number, file_section_name(current_section));
+        TraceLog(LOG_ERROR,
+                "[Map] Map loading aborted for '%s' at line %zu (section %s). Partial data freed.",
+                file_path, line_number, file_section_name(current_section));
         map_unload(map_ptr);
     }
 }
 
 static bool close_file_section(Map *map, FileSection section, int tiles_row) {
     if (!map) {
-        fprintf(stderr, "[Map] close_file_section received a null argument.\n");
+        TraceLog(LOG_ERROR, "[Map] close_file_section received a null argument.");
         return false;
     }
 
     if (section == FILE_SECTION_SECTOR_TILES) {
         if (map->sectors_count <= 0) {
-            fprintf(stderr, "[Map] Closed TILES block with no open sector.\n");
+            TraceLog(LOG_ERROR, "[Map] Closed TILES block with no open sector.");
             return false;
         }
 
         const Sector *sector = &map->sectors[map->sectors_count - 1];
         if (tiles_row != sector->height) {
-            fprintf(stderr, "[Map] Sector id %d expected %d tile rows but found %d.\n", sector->id,
+            TraceLog(LOG_ERROR, "[Map] Sector id %d expected %d tile rows but found %d.", sector->id,
                     sector->height, tiles_row);
             return false;
         }
@@ -276,53 +281,53 @@ static bool close_file_section(Map *map, FileSection section, int tiles_row) {
 
 static bool validate_map_data(const Map *map) {
     if (!map) {
-        fprintf(stderr, "[Map] validate_map_data received a null map.\n");
+        TraceLog(LOG_ERROR, "[Map] validate_map_data received a null map.");
         return false;
     }
 
     if (!isfinite(map->meta.unit) || map->meta.unit <= 0.0f) {
-        fprintf(stderr, "[Map] META UNIT must be a positive finite number (got %g).\n",
+        TraceLog(LOG_ERROR, "[Map] META UNIT must be a positive finite number (got %g).",
                 (double)map->meta.unit);
         return false;
     }
 
     if (!isfinite(map->meta.step) || map->meta.step <= 0.0f) {
-        fprintf(stderr, "[Map] META STEP must be a positive finite number (got %g).\n",
+        TraceLog(LOG_ERROR, "[Map] META STEP must be a positive finite number (got %g).",
                 (double)map->meta.step);
         return false;
     }
 
     if (map->sectors_count <= 0 || !map->sectors) {
-        fprintf(stderr, "[Map] Map must contain at least one [SECTOR].\n");
+        TraceLog(LOG_ERROR, "[Map] Map must contain at least one [SECTOR].");
         return false;
     }
 
     for (int i = 0; i < map->sectors_count; ++i) {
         const Sector *sector = &map->sectors[i];
         if (sector->width <= 0 || sector->height <= 0 || !sector->tiles) {
-            fprintf(stderr, "[Map] Sector id %d has invalid dimensions or missing TILES.\n",
+            TraceLog(LOG_ERROR, "[Map] Sector id %d has invalid dimensions or missing TILES.",
                     sector->id);
             return false;
         }
 
         if (!isfinite(sector->floor) || !isfinite(sector->ceiling) ||
             sector->ceiling <= sector->floor) {
-            fprintf(stderr,
-                    "[Map] Sector id %d must satisfy CEILING > FLOOR (floor=%g, ceiling=%g).\n",
+            TraceLog(LOG_ERROR,
+                    "[Map] Sector id %d must satisfy CEILING > FLOOR (floor=%g, ceiling=%g).",
                     sector->id, (double)sector->floor, (double)sector->ceiling);
             return false;
         }
 
         for (int j = i + 1; j < map->sectors_count; ++j) {
             if (sector->id == map->sectors[j].id) {
-                fprintf(stderr, "[Map] Duplicate sector ID: %d.\n", sector->id);
+                TraceLog(LOG_ERROR, "[Map] Duplicate sector ID: %d.", sector->id);
                 return false;
             }
         }
     }
 
     if (find_sector_index(map, map->spawn.sector_id) < 0) {
-        fprintf(stderr, "[Map] SPAWN references unknown sector ID %d.\n", map->spawn.sector_id);
+        TraceLog(LOG_ERROR, "[Map] SPAWN references unknown sector ID %d.", map->spawn.sector_id);
         return false;
     }
 
@@ -396,12 +401,13 @@ static const char *file_section_name(FileSection section) {
 
 static bool allocate_tiles(Sector *const sector, const char *line, int y) {
     if (!sector || !line) {
-        fprintf(stderr, "[Map] allocate_tiles received a null argument.\n");
+        TraceLog(LOG_ERROR, "[Map] allocate_tiles received a null argument.");
         return false;
     }
 
     if (sector->width <= 0 || sector->height <= 0) {
-        fprintf(stderr, "[Map] Invalid sector dimensions for sector id %d: width=%d, height=%d.\n",
+        TraceLog(LOG_ERROR,
+                "[Map] Invalid sector dimensions for sector id %d: width=%d, height=%d.",
                 sector->id, sector->width, sector->height);
         return false;
     }
@@ -410,21 +416,22 @@ static bool allocate_tiles(Sector *const sector, const char *line, int y) {
     size_t height = (size_t)sector->height;
 
     if (height > SIZE_MAX / width) {
-        fprintf(stderr, "[Map] Tile buffer size overflow for sector id %d: width=%d, height=%d.\n",
+        TraceLog(LOG_ERROR,
+                "[Map] Tile buffer size overflow for sector id %d: width=%d, height=%d.",
                 sector->id, sector->width, sector->height);
         return false;
     }
 
     size_t line_length = strlen(line);
     if (line_length != width) {
-        fprintf(stderr,
-                "[Map] Invalid tile row length in sector id %d at row %d: expected %d, got %zu.\n",
+        TraceLog(LOG_ERROR,
+                "[Map] Invalid tile row length in sector id %d at row %d: expected %d, got %zu.",
                 sector->id, y, sector->width, line_length);
         return false;
     }
 
     if (y < 0 || (size_t)y >= height) {
-        fprintf(stderr, "[Map] Tile row index %d out of range (sector id %d height %d).\n", y,
+        TraceLog(LOG_ERROR, "[Map] Tile row index %d out of range (sector id %d height %d).", y,
                 sector->id, sector->height);
         return false;
     }
@@ -435,8 +442,9 @@ static bool allocate_tiles(Sector *const sector, const char *line, int y) {
         char *tmp = malloc(size);
         if (!tmp) {
             int saved_errno = errno;
-            fprintf(stderr, "[Map] Cannot allocate %zu bytes for tiles of sector id %d: %s\n", size,
-                    sector->id, strerror(saved_errno));
+            TraceLog(LOG_ERROR,
+                    "[Map] Cannot allocate %zu bytes for tiles of sector id %d: %s.",
+                    size, sector->id, strerror(saved_errno));
             return false;
         }
 
@@ -447,8 +455,8 @@ static bool allocate_tiles(Sector *const sector, const char *line, int y) {
     for (size_t x = 0; x < width; ++x) {
         size_t index = (size_t)y * width + x;
         if (index >= size) {
-            fprintf(stderr,
-                    "[Map] Tile index %zu out of bounds (buffer size %zu) in sector id %d.\n",
+            TraceLog(LOG_ERROR,
+                    "[Map] Tile index %zu out of bounds (buffer size %zu) in sector id %d.",
                     index, size, sector->id);
             return false;
         }
@@ -461,13 +469,13 @@ static bool allocate_tiles(Sector *const sector, const char *line, int y) {
 
 static bool parse_key_value(KeyValuePair *pair, const char *line) {
     if (!pair || !line) {
-        fprintf(stderr, "[Map] parse_key_value received a null argument.\n");
+        TraceLog(LOG_ERROR, "[Map] parse_key_value received a null argument.");
         return false;
     }
 
     const char *separator = strchr(line, '=');
     if (!separator) {
-        fprintf(stderr, "[Map] Malformed line (missing '='): '%s'\n", line);
+        TraceLog(LOG_ERROR, "[Map] Malformed line (missing '='): '%s'.", line);
         return false;
     }
 
@@ -475,12 +483,13 @@ static bool parse_key_value(KeyValuePair *pair, const char *line) {
     size_t value_length = strlen(separator + 1);
 
     if (key_length == 0) {
-        fprintf(stderr, "[Map] Empty key in line: '%s'\n", line);
+        TraceLog(LOG_ERROR, "[Map] Empty key in line: '%s'.", line);
         return false;
     }
 
     if (key_length >= sizeof(pair->key) || value_length >= sizeof(pair->value)) {
-        fprintf(stderr, "[Map] Key/value too long (key: %zu/%zu, value: %zu/%zu bytes).\n",
+        TraceLog(LOG_ERROR,
+                "[Map] Key/value too long (key: %zu/%zu, value: %zu/%zu bytes).",
                 key_length, sizeof(pair->key) - 1, value_length, sizeof(pair->value) - 1);
         return false;
     }
@@ -495,7 +504,7 @@ static bool parse_key_value(KeyValuePair *pair, const char *line) {
 
 static bool text_to_float(const char *text, float *field) {
     if (!text || !field) {
-        fprintf(stderr, "[Map] text_to_float received a null argument.\n");
+        TraceLog(LOG_ERROR, "[Map] text_to_float received a null argument.");
         return false;
     }
 
@@ -504,19 +513,19 @@ static bool text_to_float(const char *text, float *field) {
     float value = strtof(text, &end);
 
     if (end == text) {
-        fprintf(stderr, "[Map] Invalid float value (no numeric value): '%s'\n", text);
+        TraceLog(LOG_ERROR, "[Map] Invalid float value (no numeric value): '%s'.", text);
         return false;
     }
     if (errno == ERANGE) {
-        fprintf(stderr, "[Map] Float value out of range: '%s'\n", text);
+        TraceLog(LOG_ERROR, "[Map] Float value out of range: '%s'.", text);
         return false;
     }
     if (*end != '\0') {
-        fprintf(stderr, "[Map] Invalid float value (trailing text '%s' in '%s')\n", end, text);
+        TraceLog(LOG_ERROR, "[Map] Invalid float value (trailing text '%s' in '%s').", end, text);
         return false;
     }
     if (!isfinite(value)) {
-        fprintf(stderr, "[Map] Float value is not finite (nan/inf): '%s'\n", text);
+        TraceLog(LOG_ERROR, "[Map] Float value is not finite (nan/inf): '%s'.", text);
         return false;
     }
 
@@ -526,7 +535,7 @@ static bool text_to_float(const char *text, float *field) {
 
 static bool text_to_int(const char *text, int *field) {
     if (!text || !field) {
-        fprintf(stderr, "[Map] text_to_int received a null argument.\n");
+        TraceLog(LOG_ERROR, "[Map] text_to_int received a null argument.");
         return false;
     }
 
@@ -535,20 +544,20 @@ static bool text_to_int(const char *text, int *field) {
     long value = strtol(text, &end, 10);
 
     if (end == text) {
-        fprintf(stderr, "[Map] Invalid integer value (no numeric value): '%s'\n", text);
+        TraceLog(LOG_ERROR, "[Map] Invalid integer value (no numeric value): '%s'.", text);
         return false;
     }
     if (errno == ERANGE) {
-        fprintf(stderr, "[Map] Integer value out of range of long: '%s'\n", text);
+        TraceLog(LOG_ERROR, "[Map] Integer value out of range of long: '%s'.", text);
         return false;
     }
     if (*end != '\0') {
-        fprintf(stderr, "[Map] Invalid integer value (trailing text '%s' in '%s')\n", end, text);
+        TraceLog(LOG_ERROR, "[Map] Invalid integer value (trailing text '%s' in '%s').", end, text);
         return false;
     }
 
     if (value < INT_MIN || value > INT_MAX) {
-        fprintf(stderr, "[Map] Integer value out of range of int (%ld): '%s'\n", value, text);
+        TraceLog(LOG_ERROR, "[Map] Integer value out of range of int (%ld): '%s'.", value, text);
         return false;
     }
 
@@ -558,13 +567,13 @@ static bool text_to_int(const char *text, int *field) {
 
 static bool copy_text(const char *src, char *dest, size_t dest_size) {
     if (!src || !dest || dest_size == 0) {
-        fprintf(stderr, "[Map] copy_text received an invalid argument.\n");
+        TraceLog(LOG_ERROR, "[Map] copy_text received an invalid argument.");
         return false;
     }
 
     size_t length = strlen(src);
     if (length >= dest_size) {
-        fprintf(stderr, "[Map] Text too long: %zu characters for a %zu-byte buffer.\n", length,
+        TraceLog(LOG_ERROR, "[Map] Text too long: %zu characters for a %zu-byte buffer.", length,
                 dest_size);
         return false;
     }
@@ -576,25 +585,25 @@ static bool copy_text(const char *src, char *dest, size_t dest_size) {
 
 static bool append_sector(Sector **sectors_ptr, int *count) {
     if (!sectors_ptr || !count) {
-        fprintf(stderr, "[Map] append_sector received a null argument.\n");
+        TraceLog(LOG_ERROR, "[Map] append_sector received a null argument.");
         return false;
     }
 
     if (*count < 0) {
-        fprintf(stderr, "[Map] Invalid negative sector count: %d.\n", *count);
+        TraceLog(LOG_ERROR, "[Map] Invalid negative sector count: %d.", *count);
         return false;
     }
 
     size_t new_count = (size_t)*count + 1;
     if (new_count > SIZE_MAX / sizeof(Sector)) {
-        fprintf(stderr, "[Map] Sector array size overflow (count=%d).\n", *count);
+        TraceLog(LOG_ERROR, "[Map] Sector array size overflow (count=%d).", *count);
         return false;
     }
 
     Sector *tmp = realloc(*sectors_ptr, sizeof(Sector) * new_count);
     if (!tmp) {
         int saved_errno = errno;
-        fprintf(stderr, "[Map] Cannot grow sectors array to %zu sectors: %s\n", new_count,
+        TraceLog(LOG_ERROR, "[Map] Cannot grow sectors array to %zu sectors: %s.", new_count,
                 strerror(saved_errno));
         return false;
     }
@@ -607,7 +616,7 @@ static bool append_sector(Sector **sectors_ptr, int *count) {
 
 static bool save_field_meta(Meta *const meta, KeyValuePair *pair) {
     if (!meta || !pair) {
-        fprintf(stderr, "[Map] save_field_meta received a null argument.\n");
+        TraceLog(LOG_ERROR, "[Map] save_field_meta received a null argument.");
         return false;
     }
 
@@ -621,13 +630,13 @@ static bool save_field_meta(Meta *const meta, KeyValuePair *pair) {
         return text_to_float(pair->value, &meta->step);
     }
 
-    fprintf(stderr, "[Map] Unknown key in [META]: '%s'\n", pair->key);
+    TraceLog(LOG_ERROR, "[Map] Unknown key in [META]: '%s'.", pair->key);
     return false;
 }
 
 static bool save_field_spawn(Spawn *const spawn, KeyValuePair *pair) {
     if (!spawn || !pair) {
-        fprintf(stderr, "[Map] save_field_spawn received a null argument.\n");
+        TraceLog(LOG_ERROR, "[Map] save_field_spawn received a null argument.");
         return false;
     }
 
@@ -643,13 +652,13 @@ static bool save_field_spawn(Spawn *const spawn, KeyValuePair *pair) {
         return text_to_int(pair->value, &spawn->sector_id);
     }
 
-    fprintf(stderr, "[Map] Unknown key in [SPAWN]: '%s'\n", pair->key);
+    TraceLog(LOG_ERROR, "[Map] Unknown key in [SPAWN]: '%s'.", pair->key);
     return false;
 }
 
 static bool save_field_sector(Sector *const sector, KeyValuePair *pair) {
     if (!sector || !pair) {
-        fprintf(stderr, "[Map] save_field_sector received a null argument.\n");
+        TraceLog(LOG_ERROR, "[Map] save_field_sector received a null argument.");
         return false;
     }
 
@@ -669,6 +678,6 @@ static bool save_field_sector(Sector *const sector, KeyValuePair *pair) {
         return text_to_float(pair->value, &sector->ceiling);
     }
 
-    fprintf(stderr, "[Map] Unknown key in [SECTOR]: '%s'\n", pair->key);
+    TraceLog(LOG_ERROR, "[Map] Unknown key in [SECTOR]: '%s'.", pair->key);
     return false;
 }
