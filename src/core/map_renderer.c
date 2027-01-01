@@ -1,5 +1,6 @@
 #include "include/core/map_renderer.h"
 #include "include/core/rl/raylib.h"
+#include <math.h>
 
 // *************************************
 // Static data declarated.
@@ -91,6 +92,8 @@ static void models_draw(const MapRenderer *const renderer) {
 
         for (unsigned int j = 0; j < sector_model->model_count; ++j) {
             DrawModel(sector_model->model[j], sector_model->position, sector_model->scale, WHITE);
+            DrawModelWires(sector_model->model[j], sector_model->position, sector_model->scale,
+                           DARKGRAY);
         }
     }
 }
@@ -192,6 +195,7 @@ static Mesh generate_floor(const char *const tiles, int width, int height) {
     }
 
     int index_count = 0;
+    int triangle_count = 0;
     for (int i = 0; i < height; ++i) {
         for (int j = 0; j < width; ++j) {
             if (!is_floor(tiles, width, height, j, i)) {
@@ -210,8 +214,12 @@ static Mesh generate_floor(const char *const tiles, int width, int height) {
             mesh.indices[index_count++] = top_left;
             mesh.indices[index_count++] = bottom_left;
             mesh.indices[index_count++] = bottom_right;
+
+            triangle_count += 2;
         }
     }
+
+    mesh.triangleCount = triangle_count;
 
     UploadMesh(&mesh, false);
     return mesh;
@@ -259,36 +267,42 @@ static void push_face(Mesh *const mesh, int *v_count, int *i_count, Vector3 v0, 
 static Mesh generate_wall(const Sector *const sector) {
     Mesh mesh = {0};
 
-    int face_count = 0;
-
+    int side_faces = 0;
+    int top_faces = 0;
     for (int i = 0; i < sector->height; ++i) {
         for (int j = 0; j < sector->width; ++j) {
             if (sector->tiles[i * sector->width + j] != '#') {
                 continue;
             }
 
-            if (is_floor(sector->tiles, sector->width, sector->width, j, i - 1)) {
-                ++face_count;
+            if (is_floor(sector->tiles, sector->width, sector->height, j, i - 1)) {
+                ++side_faces;
             }
-            if (is_floor(sector->tiles, sector->width, sector->width, j, i + 1)) {
-                ++face_count;
+            if (is_floor(sector->tiles, sector->width, sector->height, j, i + 1)) {
+                ++side_faces;
             }
-            if (is_floor(sector->tiles, sector->width, sector->width, j - 1, i)) {
-                ++face_count;
+            if (is_floor(sector->tiles, sector->width, sector->height, j - 1, i)) {
+                ++side_faces;
             }
-            if (is_floor(sector->tiles, sector->width, sector->width, j + 1, i)) {
-                ++face_count;
+            if (is_floor(sector->tiles, sector->width, sector->height, j + 1, i)) {
+                ++side_faces;
             }
-            ++face_count;
+            ++top_faces;
         }
     }
 
-    if (face_count == 0) {
+    if (side_faces == 0 || top_faces == 0) {
         return mesh;
     }
 
-    mesh.vertexCount = face_count * 4;
-    mesh.triangleCount = face_count * 2;
+    int wall_height = (int)ceilf(sector->ceiling - sector->floor);
+    if (wall_height <= 0) {
+        return mesh;
+    }
+
+    int total_faces = (side_faces * wall_height) + top_faces;
+    mesh.vertexCount = total_faces * 4;
+    mesh.triangleCount = total_faces * 2;
 
     mesh.vertices = MemAlloc(sizeof(*mesh.vertices) * mesh.vertexCount * 3);
     mesh.normals = MemAlloc(sizeof(*mesh.normals) * mesh.vertexCount * 3);
@@ -298,49 +312,54 @@ static Mesh generate_wall(const Sector *const sector) {
     int v_count = 0;
     int i_count = 0;
 
-    for (int i = 0; i < sector->height; ++i) {
-        for (int j = 0; j < sector->width; ++j) {
-            if (sector->tiles[i * sector->width + j] != '#') {
-                continue;
+    for (int k = 0; k < wall_height; ++k) {
+        for (int i = 0; i < sector->height; ++i) {
+            for (int j = 0; j < sector->width; ++j) {
+                if (sector->tiles[i * sector->width + j] != '#') {
+                    continue;
+                }
+
+                float x0 = j;
+                float x1 = x0 + 1.0f;
+                float z0 = i;
+                float z1 = z0 + 1.0f;
+                float y0 = k;
+                float y1 = y0 + 1.0f;
+
+                // North (-Z)
+                if (is_floor(sector->tiles, sector->width, sector->height, j, i - 1)) {
+                    push_face(&mesh, &v_count, &i_count, (Vector3){x1, y0, z0},
+                              (Vector3){x0, y0, z0}, (Vector3){x0, y1, z0}, (Vector3){x1, y1, z0},
+                              (Vector3){0.0f, 0.0f, -1.0f});
+                }
+
+                // South (+Z)
+                if (is_floor(sector->tiles, sector->width, sector->height, j, i + 1)) {
+                    push_face(&mesh, &v_count, &i_count, (Vector3){x0, y0, z1},
+                              (Vector3){x1, y0, z1}, (Vector3){x1, y1, z1}, (Vector3){x0, y1, z1},
+                              (Vector3){0.0f, 0.0f, 1.0f});
+                }
+
+                // West (-X)
+                if (is_floor(sector->tiles, sector->width, sector->height, j - 1, i)) {
+                    push_face(&mesh, &v_count, &i_count, (Vector3){x0, y0, z0},
+                              (Vector3){x0, y0, z1}, (Vector3){x0, y1, z1}, (Vector3){x0, y1, z0},
+                              (Vector3){-1.0f, 0.0f, 0.0f});
+                }
+
+                // East (+X)
+                if (is_floor(sector->tiles, sector->width, sector->height, j + 1, i)) {
+                    push_face(&mesh, &v_count, &i_count, (Vector3){x1, y0, z1},
+                              (Vector3){x1, y0, z0}, (Vector3){x1, y1, z0}, (Vector3){x1, y1, z1},
+                              (Vector3){1.0f, 0.0f, 0.0f});
+                }
+
+                if (k == (wall_height - 1)) {
+                    push_face(&mesh, &v_count, &i_count, (Vector3){x0, y1, z1},
+                              (Vector3){x1, y1, z1}, (Vector3){x1, y1, z0}, (Vector3){x0, y1, z0},
+                              (Vector3){0.0f, 1.0f, 0.0f});
+                }
             }
-
-            float x0 = j;
-            float x1 = x0 + 1.0f;
-            float z0 = i;
-            float z1 = z0 + 1.0f;
-            float y0 = sector->floor;
-            float y1 = sector->ceiling;
-
-            // North (-Z)
-            if (is_floor(sector->tiles, sector->width, sector->height, j, i - 1)) {
-                push_face(&mesh, &v_count, &i_count, (Vector3){x1, y0, z0}, (Vector3){x0, y0, z0},
-                          (Vector3){x0, y1, z0}, (Vector3){x1, y1, z0},
-                          (Vector3){0.0f, 0.0f, -1.0f});
-            }
-
-            // South (+Z)
-            if (is_floor(sector->tiles, sector->width, sector->height, j, i + 1)) {
-                push_face(&mesh, &v_count, &i_count, (Vector3){x0, y0, z1}, (Vector3){x1, y0, z1},
-                          (Vector3){x1, y1, z1}, (Vector3){x0, y1, z1},
-                          (Vector3){0.0f, 0.0f, 1.0f});
-            }
-
-            // East (-X)
-            if (is_floor(sector->tiles, sector->width, sector->height, j - 1, i)) {
-                push_face(&mesh, &v_count, &i_count, (Vector3){x0, y0, z0}, (Vector3){x0, y0, z1},
-                          (Vector3){x0, y1, z1}, (Vector3){x0, y1, z0},
-                          (Vector3){-1.0f, 0.0f, 0.0f});
-            }
-
-            // West (+X)
-            if (is_floor(sector->tiles, sector->width, sector->height, j + 1, i)) {
-                push_face(&mesh, &v_count, &i_count, (Vector3){x1, y0, z1}, (Vector3){x1, y0, z0},
-                          (Vector3){x1, y1, z0}, (Vector3){x1, y1, z1},
-                          (Vector3){1.0f, 0.0f, 0.0f});
-            }
-
-            push_face(&mesh, &v_count, &i_count, (Vector3){x0, y1, z1}, (Vector3){x1, y1, z1},
-                      (Vector3){x1, y1, z0}, (Vector3){x0, y1, z0}, (Vector3){0.0f, 1.0f, 0.0f});
         }
     }
 
