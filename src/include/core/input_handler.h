@@ -1,5 +1,5 @@
-#ifndef SIRIUS_INPUT_HANDLER_H
-#define SIRIUS_INPUT_HANDLER_H
+#ifndef CORE_INPUT_HANDLER_H
+#define CORE_INPUT_HANDLER_H
 
 #include "include/core/rl/raylib.h"
 
@@ -33,4 +33,4 @@ void input_handler_consume_edges(void);
 }
 #endif
 
-#endif // SIRIUS_INPUT_HANDLER_H
+#endif // CORE_INPUT_HANDLER_H

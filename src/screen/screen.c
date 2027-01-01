@@ -1,4 +1,4 @@
-#include "include/event_handler.h"
+#include "include/core/event_handler.h"
 #include "include/screen.h"
 
 #if defined(SIRIUS_DEBUG)

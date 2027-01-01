@@ -1,6 +1,6 @@
+#include "include/core/event_handler.h"
+#include "include/core/input_handler.h"
 #include "include/core/rl/raylib.h"
-#include "include/event_handler.h"
-#include "include/input_handler.h"
 #include "include/screen.h"
 #include "include/utils.h"
 

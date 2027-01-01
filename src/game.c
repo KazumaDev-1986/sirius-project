@@ -1,7 +1,7 @@
 #include "include/config.h"
+#include "include/core/input_handler.h"
 #include "include/core/rl/raylib.h"
 #include "include/game.h"
-#include "include/input_handler.h"
 #include "include/resource_manager.h"
 #include "include/virtual_window.h"
 

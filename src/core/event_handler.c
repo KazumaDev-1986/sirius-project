@@ -1,5 +1,5 @@
+#include "include/core/event_handler.h"
 #include "include/core/rl/raylib.h"
-#include "include/event_handler.h"
 
 // *************************************
 // Static data declared.

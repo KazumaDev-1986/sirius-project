@@ -1,7 +1,7 @@
-#ifndef SIRIUS_EVENT_HANDLER_H
-#define SIRIUS_EVENT_HANDLER_H
+#ifndef CORE_EVENT_HANDLER_H
+#define CORE_EVENT_HANDLER_H
 
-#include "config.h"
+#include "include/config.h"
 
 typedef enum {
     EVENT_TYPE_SCREEN_CHANGE,
@@ -28,4 +28,4 @@ void event_handler_emit(EventType type, const void *data);
 }
 #endif
 
-#endif // SIRIUS_EVENT_HANDLER_H
+#endif // CORE_EVENT_HANDLER_H
