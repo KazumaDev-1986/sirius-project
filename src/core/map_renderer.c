@@ -1,3 +1,4 @@
+#include "include/core/map_loader.h"
 #include "include/core/map_renderer.h"
 #include "include/core/rl/raylib.h"
 #include "include/core/tile.h"
@@ -103,8 +104,8 @@ static bool create_sectors(MapRenderer *const renderer, const Map *const map) {
 
     for (unsigned int i = 0; i < (unsigned int)map->sectors_count; ++i) {
         const Sector *const sector = &map->sectors[i];
-        bool created = create_sector(renderer, sector);
-        if (!created) {
+        bool has_error = !create_sector(renderer, sector);
+        if (has_error) {
             return false;
         }
         ++renderer->sector_count;
@@ -144,13 +145,13 @@ static bool create_sector(MapRenderer *const renderer, const Sector *const secto
         return false;
     }
     Mesh wall_mesh = generate_wall(sector);
-    if (!wall_mesh.vertices) {
-        return false;
+    if (wall_mesh.vertices) {
+        Model wall_model = LoadModelFromMesh(wall_mesh);
+        sector_model->model[model_index] = wall_model;
+        sector_model->model[model_index].materials[0].maps[MATERIAL_MAP_DIFFUSE].texture =
+            wall_texture;
+        ++sector_model->model_count;
     }
-    Model wall_model = LoadModelFromMesh(wall_mesh);
-    sector_model->model[model_index] = wall_model;
-    sector_model->model[model_index].materials[0].maps[MATERIAL_MAP_DIFFUSE].texture = wall_texture;
-    ++sector_model->model_count;
 
     // ---
     renderer->sector[sector_index].position = (Vector3){

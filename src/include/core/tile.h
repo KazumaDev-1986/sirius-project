@@ -4,6 +4,7 @@
 typedef enum {
     TILE_FLOOR = '.',
     TILE_WALL = '#',
+    TILE_WALL_HIDE = 'H',
 
 } Tile;
 

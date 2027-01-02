@@ -1,6 +1,8 @@
+#include "include/core/event_handler.h"
 #include "include/core/input_handler.h"
 #include "include/core/rl/raylib.h"
 #include "include/core/rl/raymath.h"
+#include "include/core/tile.h"
 #include "include/player.h"
 #include <math.h>
 
@@ -10,6 +12,9 @@
 static float bob_timer = 0.0f;
 static float bob_offset_y = 0.0f;
 static float bob_offset_x = 0.0f;
+
+static const Sector *current_sector = nullptr;
+
 static const float bob_speed = 35.0f;       // How fast the steps are
 static const float bob_amplitude_y = 0.06f; // How much it moves up and down
 static const float bob_amplitude_x = 0.04f; // How much it sways side to side
@@ -24,6 +29,9 @@ static void update_controller(Player *const player);
 static Vector3 update_look(Player *const player);
 static void update_movement_and_bob(Player *const player, Vector3 forward, Vector3 right, float dt);
 static void update_camera(Player *const player, Vector3 right, Vector3 look_dir);
+static bool is_walkable(Vector3 position, const Sector *const sector);
+
+static void set_current_sector(const void *ptr);
 
 // *************************************
 // Public functions implemented.
@@ -59,6 +67,8 @@ Result player_create(const Spawn *const spawn) {
         .z = player->camera.position.z + forward.z,
     };
 
+    event_handler_subscribe(EVENT_TYPE_PLAYER_ENTER_SECTOR, set_current_sector);
+
     result.ok = true;
     result.data = player;
 
@@ -81,6 +91,9 @@ void player_destroy(Player **player_ptr) {
 }
 
 void player_update(Player *const player) {
+    // TraceLog(LOG_DEBUG, ">> x:%f, y:%f, z:%f ", player->position.x, player->position.y,
+    //          player->position.z);
+
     update_controller(player);
 }
 
@@ -143,7 +156,12 @@ static void update_movement_and_bob(Player *const player, Vector3 forward, Vecto
     if (Vector3Length(move) > 0.0f) {
         move = Vector3Normalize(move);
         move = Vector3Scale(move, player_speed * dt);
-        player->position = Vector3Add(player->position, move);
+        move = Vector3Add(player->position, move);
+        if (!is_walkable(move, current_sector)) {
+            return;
+        }
+
+        player->position = move;
 
         bob_timer += dt * bob_speed;
         bob_offset_y = sinf(bob_timer) * bob_amplitude_y;
@@ -164,4 +182,31 @@ static void update_camera(Player *const player, Vector3 right, Vector3 look_dir)
     };
 
     player->camera.target = Vector3Add(player->camera.position, look_dir);
+}
+
+static bool is_walkable(Vector3 position, const Sector *const sector) {
+    if (!sector || !sector->tiles) {
+        return false;
+    }
+
+    float local_x = position.x - sector->x;
+    float local_z = position.z - sector->z;
+
+    if (local_x < 0 || local_x >= sector->width || local_z < 0 || local_z >= sector->height) {
+        return false;
+    }
+
+    int cell_x = (int)local_x;
+    int cell_z = (int)local_z;
+
+    return sector->tiles[cell_z * sector->width + cell_x] == TILE_FLOOR;
+}
+
+static void set_current_sector(const void *ptr) {
+    if (!ptr) {
+        return;
+    }
+
+    const Sector *sector = ptr;
+    current_sector = sector;
 }

@@ -12,6 +12,7 @@ static InputAction input_actions[ACTION_TYPE_COUNT] = {
     [ACTION_TYPE_LEFT] = {.key = KEY_A, .button = GAMEPAD_BUTTON_LEFT_FACE_LEFT},
     [ACTION_TYPE_ENTER] = {.key = KEY_ENTER, .button = GAMEPAD_BUTTON_RIGHT_FACE_DOWN},
     [ACTION_TYPE_ESCAPE] = {.key = KEY_ESCAPE, .button = GAMEPAD_BUTTON_MIDDLE_RIGHT},
+    [ACTION_TYPE_DEBUG_TOGGLE] = {.key = KEY_F3, .button = GAMEPAD_BUTTON_MIDDLE_LEFT},
 };
 
 static bool is_action_down[ACTION_TYPE_COUNT] = {};

@@ -11,6 +11,8 @@ typedef struct {
     float pitch;
     Vector3 position;
 
+    BoundingBox box;
+
 } Player;
 
 #if defined(__cplusplus)
