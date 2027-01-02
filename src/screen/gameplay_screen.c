@@ -1,13 +1,9 @@
 #include "include/core/map_loader.h"
 #include "include/core/map_renderer.h"
 #include "include/core/rl/raylib.h"
+#include "include/player.h"
 #include "include/screen.h"
 #include "include/utils.h"
-
-// *************************************
-// Static Data declarated.
-// *************************************
-static Camera3D camera = (Camera3D){0};
 
 // *************************************
 // Static functions declarated.
@@ -47,39 +43,42 @@ void gameplay_screen_init(Screen *const screen) {
 static Result gameplay_screen_create(void) {
     Result result = {};
 
-    GameplayScreen *gameplay_screen = MemAlloc(sizeof(GameplayScreen));
-    if (!gameplay_screen) {
+    GameplayScreen *screen = MemAlloc(sizeof(GameplayScreen));
+    if (!screen) {
         TraceLog(LOG_ERROR, "[GameplayScreen] Error to create.");
         return result;
     }
+    *screen = (GameplayScreen){0};
 
     const char *path_file = "data/maps/level_0.map";
     Map *map = map_load(path_file);
     if (!map) {
         TraceLog(LOG_ERROR, "[GameplayScreen] Error to create map %s.", path_file);
-        gameplay_screen_destroy(&gameplay_screen);
+        gameplay_screen_destroy(&screen);
         return result;
     }
+    screen->map = map;
+
+    Result player_result = player_create(&map->spawn);
+    if (!player_result.ok) {
+        TraceLog(LOG_ERROR, "[GameplayScreen] Error to create Player");
+        gameplay_screen_destroy(&screen);
+        return result;
+    }
+    screen->player = player_result.data;
 
     MapRenderer *map_renderer = map_renderer_load(map);
     if (!map_renderer) {
         TraceLog(LOG_ERROR, "[GameplayScreen] Error to create map_renderer.");
-        gameplay_screen_destroy(&gameplay_screen);
+        gameplay_screen_destroy(&screen);
         return result;
     }
 
-    gameplay_screen->type = SCREEN_TYPE_GAMEPLAY;
-    gameplay_screen->map = map;
-    gameplay_screen->map_renderer = map_renderer;
+    screen->map_renderer = map_renderer;
+    screen->type = SCREEN_TYPE_GAMEPLAY;
 
-    result.data = gameplay_screen;
+    result.data = screen;
     result.ok = true;
-
-    camera.fovy = 60;
-    camera.position = (Vector3){0.0f, 5.0f, 3.0f};
-    camera.target = (Vector3){0.0f, 0.0f, 0.0f};
-    camera.up = (Vector3){0.0f, 1.0f, 0.0f};
-    camera.projection = CAMERA_PERSPECTIVE;
 
     return result;
 }
@@ -89,9 +88,8 @@ static void gameplay_screen_update(void *ptr) {
         return;
     }
 
-    // GameplayScreen *game_screen = ptr;
-
-    UpdateCamera(&camera, CAMERA_FREE);
+    GameplayScreen *screen = ptr;
+    player_update(screen->player);
 }
 
 static void gameplay_screen_draw(void *ptr) {
@@ -99,11 +97,11 @@ static void gameplay_screen_draw(void *ptr) {
         return;
     }
 
-    GameplayScreen *game_screen = ptr;
+    GameplayScreen *screen = ptr;
     ClearBackground(SKYBLUE);
-    BeginMode3D(camera);
+    BeginMode3D(screen->player->camera);
     DrawGrid(10, 1.0f);
-    map_renderer_draw(game_screen->map_renderer);
+    map_renderer_draw(screen->map_renderer);
     EndMode3D();
 }
 
@@ -112,20 +110,24 @@ static void gameplay_screen_destroy(void *ptr) {
         return;
     }
 
-    GameplayScreen **gameplay_screen_ptr = ptr;
+    GameplayScreen **screen_ptr = ptr;
 
-    if ((*gameplay_screen_ptr)->map) {
-        map_unload(&(*gameplay_screen_ptr)->map);
-        (*gameplay_screen_ptr)->map = nullptr;
+    if ((*screen_ptr)->player) {
+        player_destroy(&(*screen_ptr)->player);
     }
 
-    if ((*gameplay_screen_ptr)->map_renderer) {
-        map_renderer_unload(&(*gameplay_screen_ptr)->map_renderer);
-        (*gameplay_screen_ptr)->map_renderer = nullptr;
+    if ((*screen_ptr)->map) {
+        map_unload(&(*screen_ptr)->map);
+        (*screen_ptr)->map = nullptr;
     }
 
-    MemFree(*gameplay_screen_ptr);
-    (*gameplay_screen_ptr) = nullptr;
+    if ((*screen_ptr)->map_renderer) {
+        map_renderer_unload(&(*screen_ptr)->map_renderer);
+        (*screen_ptr)->map_renderer = nullptr;
+    }
+
+    MemFree(*screen_ptr);
+    (*screen_ptr) = nullptr;
 
     EnableCursor();
 

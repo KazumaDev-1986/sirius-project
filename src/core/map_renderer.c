@@ -1,5 +1,6 @@
 #include "include/core/map_renderer.h"
 #include "include/core/rl/raylib.h"
+#include "include/core/tile.h"
 #include <math.h>
 
 // *************************************
@@ -11,7 +12,7 @@ static Texture wall_texture;  // TODO: Remove
 // *************************************
 // Static functions declarated.
 // *************************************
-static bool is_floor(const char *const tiles, int width, int height, int x, int y);
+static bool is_floor(const Tile *const tiles, int width, int height, int x, int y);
 static bool create_sectors(MapRenderer *const renderer, const Map *const map);
 static bool create_sector(MapRenderer *const renderer, const Sector *const sector);
 
@@ -20,7 +21,7 @@ static void push_face(Mesh *const mesh, int *v_count, int *i_count, Vector3 v0, 
 
 static void models_draw(const MapRenderer *const renderer);
 
-static Mesh generate_floor(const char *const tiles, int width, int height);
+static Mesh generate_floor(const Tile *const tiles, int width, int height);
 static Mesh generate_wall(const Sector *const sector);
 
 // *************************************
@@ -78,12 +79,12 @@ void map_renderer_unload(MapRenderer **renderer_ptr) {
 // *************************************
 // Static functions implemented.
 // *************************************
-static bool is_floor(const char *const tiles, int width, int height, int x, int y) {
+static bool is_floor(const Tile *const tiles, int width, int height, int x, int y) {
     if ((x < 0 || x >= width) || (y < 0 || y >= height)) {
         return false;
     }
 
-    return tiles[y * width + x] == '.';
+    return tiles[y * width + x] == TILE_FLOOR;
 }
 
 static void models_draw(const MapRenderer *const renderer) {
@@ -162,7 +163,7 @@ static bool create_sector(MapRenderer *const renderer, const Sector *const secto
     return true;
 }
 
-static Mesh generate_floor(const char *const tiles, int width, int height) {
+static Mesh generate_floor(const Tile *const tiles, int width, int height) {
     Mesh mesh = {};
 
     mesh.vertexCount = (width + 1) * (height + 1);
@@ -271,7 +272,7 @@ static Mesh generate_wall(const Sector *const sector) {
     int top_faces = 0;
     for (int i = 0; i < sector->height; ++i) {
         for (int j = 0; j < sector->width; ++j) {
-            if (sector->tiles[i * sector->width + j] != '#') {
+            if (sector->tiles[i * sector->width + j] != TILE_WALL) {
                 continue;
             }
 
@@ -315,7 +316,7 @@ static Mesh generate_wall(const Sector *const sector) {
     for (int k = 0; k < wall_height; ++k) {
         for (int i = 0; i < sector->height; ++i) {
             for (int j = 0; j < sector->width; ++j) {
-                if (sector->tiles[i * sector->width + j] != '#') {
+                if (sector->tiles[i * sector->width + j] != TILE_WALL) {
                     continue;
                 }
 

@@ -1,6 +1,8 @@
 #ifndef CORE_MAP_LOADER_H
 #define CORE_MAP_LOADER_H
 
+#include "include/core/tile.h"
+
 #define CORE_MAX_STRING_SIZE 256
 
 typedef struct {
@@ -28,7 +30,7 @@ typedef struct {
     int id;
     int width;
     int height;
-    char *tiles;
+    Tile *tiles;
 
 } Sector;
 

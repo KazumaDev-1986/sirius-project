@@ -3,6 +3,7 @@
 
 #include "include/core/map_loader.h"
 #include "include/core/map_renderer.h"
+#include "include/player.h"
 
 typedef enum {
     SCREEN_TYPE_UNDEFINED,
@@ -33,6 +34,7 @@ typedef struct {
     ScreenType type;
     Map *map;
     MapRenderer *map_renderer;
+    Player *player;
 
 } GameplayScreen;
 
